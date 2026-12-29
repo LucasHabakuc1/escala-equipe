@@ -460,8 +460,8 @@ function desenharCal(dias){
       b.onclick=()=>{marcas.has(id)?marcas.delete(id):marcas.add(id);$("erroFora").textContent="";desenhar()};
     }else if(x){b.style.setProperty("--p",(x.total&&!x.fechou?100*x.cheias/x.total:0)+"%");b.append(el("small",null,x.total&&!x.fechou?x.cheias+"/"+x.total:"–"));
       if(x.total&&!x.fechou&&x.cheias===x.total)b.classList.add("cheio");rot+=x.fechou?": não haverá escala":": "+x.cheias+" de "+x.total+" vagas preenchidas";b.onclick=()=>irPara(d)}
-    else{b.disabled=true;   // sem login a configuração não chega: vale o padrão, com folga no domingo
-      if((pronto||/^(login|negado)$/.test(carga))&&!cfg.dias.includes(s)){b.classList.add("fora");rot+=s===0?": folga":": fora da escala";if(s===0)b.append(el("small",null,"folga"))}}
+    else{b.disabled=true;   // sem login ou sem conexão a configuração não chega: vale o padrão, com folga no domingo
+      if((pronto||carga)&&!cfg.dias.includes(s)){b.classList.add("fora");rot+=s===0?": folga":": fora da escala";if(s===0)b.append(el("small",null,"folga"))}}
     if(passou(d))b.classList.add("passou");
     if(ehMesAtual()&&d===hoje.getDate())b.classList.add("hoje");
     b.setAttribute("aria-label",rot);b.title=f;g.append(b);
