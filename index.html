@@ -207,6 +207,9 @@ dialog::backdrop{background:#0a122199}
 #itens li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:2px 10px;padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #itens b{color:var(--mut)}#itens .sim b{color:var(--acc)}#itens .nao b{color:var(--red)}
 #itens small{grid-column:2;font-size:.95rem;color:var(--mut)}
+#respLista{list-style:none;margin:0;padding:0}
+#respLista li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#respLista button{flex:none}
 #barra{position:fixed;z-index:4;inset:auto 0 0;background:var(--bg);border-top:2px solid var(--ink);padding:10px 16px}
 #barra div{max-width:1148px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
 #toast{position:fixed;z-index:5;left:50%;translate:-50% 0;bottom:16px;width:max-content;max-width:calc(100vw - 24px)}
@@ -245,6 +248,7 @@ dialog::backdrop{background:#0a122199}
     <button id="fecharMes"></button>
     <div id="confFechar" hidden><p id="confTxt"></p><div class="fim"><button class="pri" id="simFechar">Sim, fechar o mês</button><button id="naoFechar">Voltar</button></div></div>
     <button id="abrirCfg">Configurar escala<span>Turnos, vagas, dias da semana e WhatsApp para os pedidos.</span></button>
+    <button id="abrirResp" hidden>Responsáveis<span>Quem mais pode editar a escala inteira, com a conta Google.</span></button>
   </div>
   <p class="dica">Para corrigir um nome, toque nele na escala. O × tira a pessoa da vaga.</p>
   <div class="fim"><button data-fechar>Fechar</button></div>
@@ -278,6 +282,16 @@ dialog::backdrop{background:#0a122199}
   <div class="fim"><button class="pri" id="obsSalvar">Salvar</button><button type="button" data-fechar>Cancelar</button></div>
 </form></dialog>
 
+<dialog id="dlgResp" aria-labelledby="respT"><form class="form" id="fResp" novalidate>
+  <h2 id="respT">Responsáveis</h2>
+  <p>Quem está nesta lista tira qualquer nome, fecha o mês e configura a escala. Só você, dono da escala, muda a lista.</p>
+  <ul id="respLista"></ul>
+  <label class="campo">E-mail da conta Google<input id="respEmail" type="email" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="pessoa@gmail.com" aria-describedby="respErro"><small>Igual ao da conta, com os pontos.</small></label>
+  <p id="respErro" class="erro" role="alert"></p>
+  <p id="respMsg" role="status" hidden></p>
+  <div class="fim"><button class="pri" id="respSalvar">Adicionar</button><button type="button" data-fechar>Fechar</button></div>
+</form></dialog>
+
 <dialog id="dlg" aria-labelledby="cfgT"><form id="cfg" class="form" novalidate>
   <h2 id="cfgT">Configurar escala</h2>
   <label class="campo">Nome da escala<input id="cTitulo" maxlength="60" autocomplete="off"></label>
@@ -309,7 +323,7 @@ const holder="h"+Math.random().toString(36).slice(2);
 let db=null,cfg=PADRAO,cfgBruta={},regs={},mesDoc={},ano,mes,unsub=[],unsubCfg=null,leuCfg=false,leuRegs=false,leuMes=false,pronto=false,carga="",timer;
 let grava=null;          // true grava, false só lê, null não se sabe: tenta e reage à recusa
 let nuvem=false,sessao=null,conta=null,vezConectar=0;   // Firebase de quem instalou (config.js) e a conta que fez login
-let codigo="",codigoRuim=false,equipe=false,meuId="";      // link da equipe (#k=código): sem login, cada aparelho só mexe nos nomes que ele mesmo pôs
+let codigo="",codigoRuim=false,equipe=false,souDono=false,meuId="";      // link da equipe (#k=código): sem login, cada aparelho só mexe nos nomes que ele mesmo pôs
 let fora=false,local=false,filtro="todos",diasFiltro=null,verPassados=false,irDepois=0,downloads=null;
 const pend=new Map(),nomesAntes=new Map();   // vagas sendo salvas (mês/vaga -> nome); nomes do mês anterior, para sugerir
 const marcas=new Set();                      // pedido: "AAAA-MM/DD_turno"; sem banco, o turno fica vazio
@@ -1162,7 +1176,7 @@ $("abrirFerr").onclick=()=>{
   if(!pronto)return toast("Aguarde a escala carregar.");
   const n=MESES[mes].toLowerCase()+" de "+ano,b=$("fecharMes");
   b.replaceChildren(mesDoc.fechado?"Reabrir "+n:"Fechar "+n,el("span",null,mesDoc.fechado?"Volta a aceitar nomes e pedidos.":"A página para de aceitar nomes e pedidos neste mês. Você ainda corrige e pode reabrir."));
-  $("confFechar").hidden=true;b.hidden=false;$("dlgFerr").showModal();
+  $("confFechar").hidden=true;b.hidden=false;$("abrirResp").hidden=!souDono;$("dlgFerr").showModal();
 };
 $("fecharMes").onclick=()=>{
   if(mesDoc.fechado)return mudarFechado();
@@ -1280,7 +1294,9 @@ async function bancoFirebase(conf){
 const podeEditar=b=>conta?b.doc("acesso/responsavel").get().then(()=>true,e=>semPermissao(e)?false:null):false;
 /* [grava, é pelo link da equipe]: primeiro vê se a conta é do responsável; senão, usa o código do link */
 async function conferirAcesso(b){
-  const pode=await podeEditar(b);if(pode!==false||!codigo)return[pode,false];
+  const pode=await podeEditar(b);
+  souDono=pode===true&&await b.doc("acesso/dono").get().then(()=>true,()=>false);
+  if(pode!==false||!codigo)return[pode,false];
   try{await sessao.naEquipe();codigoRuim=false;guardar.por("escala-codigo",codigo);return[true,true]}
   catch(e){
     if(semPermissao(e)){codigoRuim=true;codigo="";guardar.por("escala-codigo","");return[false,false]}
@@ -1298,6 +1314,34 @@ async function entrarConta(){
   }
 }
 $("conta").onclick=()=>conta?sessao.sair():entrarConta();
+
+/* ---------- responsáveis: cada e-mail é um documento, e as regras do banco conferem se ele existe ---------- */
+async function listarResp(){
+  const L=$("respLista"),q=await db.collection("responsaveis").limit(50).get(),es=q.docs.map(d=>d.id).sort();
+  L.replaceChildren(...(es.length?es.map(e=>{
+    const li=el("li"),b=el("button",null,"Tirar");b.type="button";b.setAttribute("aria-label","Tirar "+e);
+    b.onclick=()=>mudarResp(()=>db.doc("responsaveis/"+e).delete(),"tirar "+e,e+" não edita mais a escala.");
+    li.append(el("span",null,e),b);return li;
+  }):[el("li",null,"Por enquanto, só você.")]));
+  return es;
+}
+async function mudarResp(f,oque,ok){
+  $("respErro").textContent="";$("respMsg").hidden=true;$("fResp").inert=true;let deu=false;
+  try{await esperar(f(),oque,"Pode valer");await listarResp();$("respMsg").textContent=ok;$("respMsg").hidden=false;deu=true}
+  catch(e){$("respErro").textContent="Nada mudou. "+(semPermissao(e)?"O banco recusou: confira se as regras publicadas são as mais novas.":motivo(e))}
+  $("fResp").inert=false;$("respEmail").focus();return deu;
+}
+$("abrirResp").onclick=async()=>{
+  $("dlgFerr").close();$("respErro").textContent="";$("respMsg").hidden=true;$("respEmail").value="";$("respLista").replaceChildren(el("li",null,"Carregando…"));$("dlgResp").showModal();
+  try{await listarResp()}catch(e){$("respLista").replaceChildren();$("respErro").textContent="A lista não carregou. Verifique a conexão e abra de novo."}
+};
+$("respEmail").oninput=()=>{$("respErro").textContent=""};
+$("fResp").onsubmit=async e=>{
+  e.preventDefault();const m=$("respEmail").value.trim().toLowerCase(),falha=t=>{$("respErro").textContent=t;$("respEmail").focus()};
+  if(!/^[^@\/\s]+@[^@\/\s]+\.[^@\/\s]+$/.test(m))return falha("Escreva o e-mail completo, como pessoa@gmail.com.");
+  if(m===conta?.email?.toLowerCase())return falha("Esta é a sua conta: você já edita tudo.");
+  if(await mudarResp(()=>db.doc("responsaveis/"+m).set({em:new Date().toISOString()}),"adicionar "+m,m+" já pode editar. Peça para abrir o link da escala, tocar em “"+(codigo?"Sou o responsável":"Fazer login")+"” e entrar com essa conta."))$("respEmail").value="";
+};
 
 /* ---------- configuração ---------- */
 function linhaTurno(t){
