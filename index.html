@@ -309,6 +309,7 @@ const holder="h"+Math.random().toString(36).slice(2);
 let db=null,cfg=PADRAO,cfgBruta={},regs={},mesDoc={},ano,mes,unsub=[],unsubCfg=null,leuCfg=false,leuRegs=false,leuMes=false,pronto=false,carga="",timer;
 let grava=null;          // true grava, false só lê, null não se sabe: tenta e reage à recusa
 let nuvem=false,sessao=null,conta=null,vezConectar=0;   // Firebase de quem instalou (config.js) e a conta que fez login
+let codigo="",codigoRuim=false,equipe=false,meuId="";      // link da equipe (#k=código): sem login, cada aparelho só mexe nos nomes que ele mesmo pôs
 let fora=false,local=false,filtro="todos",diasFiltro=null,verPassados=false,irDepois=0,downloads=null;
 const pend=new Map(),nomesAntes=new Map();   // vagas sendo salvas (mês/vaga -> nome); nomes do mês anterior, para sugerir
 const marcas=new Set();                      // pedido: "AAAA-MM/DD_turno"; sem banco, o turno fica vazio
@@ -379,8 +380,9 @@ function aviso(qual,t,erro){
 function avisoBase(){
   aviso("base",fora?"Escreva seu nome, marque os dias, diga o turno e mande o pedido pelo WhatsApp para o responsável."
     :local?"Modo local: os nomes ficam salvos só neste navegador, neste aparelho."
+    :equipe&&!mesDoc.fechado?"Escreva seu nome e toque em Entrar nos dias que você quer. Para tirar seu nome depois, use este mesmo aparelho e navegador."
     :grava===false&&!mesDoc.fechado&&!/^(login|negado)$/.test(carga)?(conta?"Você entrou como "+conta.email+", que não edita esta escala. ":"")+"Para entrar na escala, toque nas vagas que você quer e mande o pedido ao responsável.":"");
-  aviso("fechado",pronto&&mesDoc.fechado?MESES[mes]+" "+ano+" está fechado: não dá mais para "+(grava===false?"pedir vaga":"pôr nomes")+" neste mês."+(grava?" Para reabrir, use Ferramentas.":""):"");
+  aviso("fechado",pronto&&mesDoc.fechado?MESES[mes]+" "+ano+" está fechado: não dá mais para "+(grava===false?"pedir vaga":"pôr nomes")+" neste mês."+(grava&&!equipe?" Para reabrir, use Ferramentas.":""):"");
 }
 let tToast;
 /* resultado de uma ação: fica por cima da página em qualquer rolagem; erro só sai quando a pessoa fecha ou vem outro resultado */
@@ -394,6 +396,7 @@ function toast(t,{desfazer,erro}={}){
 }
 const semPermissao=e=>e?.code==="invalid_argument"||e?.code==="permission-denied";   // Claude e Firebase
 function motivo(e){
+  if(semPermissao(e)&&equipe)return"O link da equipe não permite esta mudança. Peça ao responsável.";
   if(semPermissao(e)){grava=false;lembrou=true;avisoBase();desenhar();return"Você não tem permissão para mudar esta escala."}
   if(e?.code==="quota_exceeded")return"O espaço da escala acabou. Tire nomes de meses antigos.";
   if(e?.code==="resource-exhausted")return"O limite diário do banco de dados acabou. Tente de novo amanhã.";
@@ -420,13 +423,13 @@ function mostrarTodos(){filtro="todos";$("busca").value="";calcularFiltro()}
 function desenhar(){
   if(!fora)document.title=cfg.titulo;
   $("titulo").textContent=cfg.titulo;$("mes").textContent=MESES[mes]+" "+ano;
-  $("abrirFerr").hidden=!grava||fora;$("conta").hidden=!sessao;$("conta").textContent=conta?"Sair da conta":"Fazer login";
-  $("rotNome").textContent=fora||grava===false?"Seu nome completo":"Quem vai para a escala?";
+  $("abrirFerr").hidden=!grava||fora||equipe;$("conta").hidden=!sessao;$("conta").textContent=conta?"Sair da conta":equipe?"Sou o responsável":"Fazer login";
+  $("rotNome").textContent=fora||equipe||grava===false?"Seu nome completo":"Quem vai para a escala?";
   if(fora){desenharCal([]);desenharBarra();return}
   const dias=pronto?diasDoMes():[],soma=f=>dias.reduce((s,x)=>s+f(x),0),total=soma(x=>x.total),cheias=soma(x=>x.cheias);
   const abertas=soma(x=>ehMesAtual()&&passou(x.d)?0:x.total-x.cheias);
   $("placar").textContent=pronto?cheias+" de "+plural(total,"vaga preenchida","vagas preenchidas")+", "+abertas+" em aberto"+(ehMesAtual()?" de hoje em diante":"")
-    :carga==="erro"?"A escala não carregou.":carga==="login"?"Faça login para ver a escala.":carga==="negado"?"Esta conta não tem acesso à escala.":"Carregando a escala…";
+    :carga==="erro"?"A escala não carregou.":carga==="login"?"Esta escala é só para a equipe.":carga==="negado"?"Esta conta não tem acesso à escala.":"Carregando a escala…";
   desenharCal(dias);desenharLista(dias);desenharPessoas(porPessoa(dias));desenharBarra();
 }
 function desenharCal(dias){
@@ -474,7 +477,7 @@ function recado(L,txt,botao,acao){
 function desenharLista(dias){
   const L=$("lista"),bp=$("passados");
   if(!pronto){bp.hidden=true;
-    return carga==="login"?recado(L,"Esta escala só aparece para quem tem acesso.","Fazer login",entrarConta)
+    return carga==="login"?recado(L,codigoRuim?"Este link não vale mais. Peça o link novo ao responsável.":"Abra a escala pelo link que o responsável mandou ou faça login.","Fazer login",entrarConta)
       :carga==="negado"?recado(L,"A conta "+(conta?.email||"")+" não tem acesso a esta escala. Peça ao responsável.","Usar outra conta",entrarConta)
       :carga==="erro"?recado(L,"Não foi possível carregar a escala. Verifique a conexão.","Tentar de novo",conectar)
       :carga==="demora"?recado(L,"A escala ainda não carregou. Verifique a conexão.","Tentar de novo",conectar):recado(L,"Carregando a escala…")}
@@ -485,15 +488,15 @@ function desenharLista(dias){
   bp.hidden=!velhos;bp.textContent=verPassados?"Esconder dias que já passaram":"Mostrar "+plural(velhos,"dia que já passou","dias que já passaram");
   if(velhos&&!verPassados)ver=ver.filter(x=>!passou(x.d));
   if(!ver.length){
-    if(!dias.length)return recado(L,"Nenhum dia da semana está marcado nesta escala."+(grava?" Abra Ferramentas, Configurar escala.":" Avise o responsável."));
+    if(!dias.length)return recado(L,"Nenhum dia da semana está marcado nesta escala."+(grava&&!equipe?" Abra Ferramentas, Configurar escala.":" Avise o responsável."));
     const txt=b?"Ninguém com “"+$("busca").value.trim()+"” "+(filtro==="todos"?"na escala deste mês.":"nos dias deste filtro."):filtro==="livres"?"Não há vagas em aberto "+(ehMesAtual()?"de hoje em diante.":"neste mês."):filtro==="meus"?"“"+nomeAtual()+"” não está na escala deste mês.":"Os dias deste mês na escala já passaram.";
     return recado(L,txt,diasFiltro?"Ver todos os dias":"",()=>{mostrarTodos();desenhar();document.querySelector("[data-f=todos]").focus()});
   }
   delete L.dataset.msg;
   const novos=ver.map(({d,s,obs,fechou,turnos})=>{
     const f=feriado(ano,mes,d),eHoje=ehMesAtual()&&d===hoje.getDate(),velho=passou(d);
-    const dados=turnos.map(t=>[t.id,t.nome,!!t.removido,marcas.has(m+"/"+p2(d)+"_"+t.id),t.ks.map(k=>{const n=regs[k]?.nome||"",c=n&&chave(n);return[k,n,pend.has(m+"/"+k),!!n&&c===eu,!!b&&!!n&&c.includes(b)]})]);
-    const sig=JSON.stringify([ano,mes,grava,fechado,velho,obs,fechou,dados]),antes=antigos.get("d"+d);
+    const dados=turnos.map(t=>[t.id,t.nome,!!t.removido,marcas.has(m+"/"+p2(d)+"_"+t.id),t.ks.map(k=>{const n=regs[k]?.nome||"",c=n&&chave(n);return[k,n,pend.has(m+"/"+k),!!n&&c===eu,!!b&&!!n&&c.includes(b),!!grava&&(!equipe||(!fechado&&regs[k]?.dono===meuId))]})]);
+    const sig=JSON.stringify([ano,mes,grava,equipe,fechado,velho,obs,fechou,dados]),antes=antigos.get("d"+d);
     if(antes&&antes.dataset.sig===sig)return antes;       // só refaz o dia que mudou
     const sec=el("section","dia"),quando=quandoE(d,s);sec.id="d"+d;sec.tabIndex=-1;sec.dataset.sig=sig;sec.setAttribute("aria-label",quando);
     const data=el("div","data"),corpo=el("div");data.append(el("div","num"+(s===0||f?" ver":""),p2(d)),el("p",null,SEM[s]));
@@ -513,9 +516,9 @@ function desenharTurno({d,tid,nomeT,removido,marcado,vs,onde,velho,fechado}){
   const t=el("div","turno"),h=el("h3",null,nomeT),cheias=vs.filter(v=>v[1]).length,livres=vs.filter(v=>!v[1]);
   h.append(el("span",null,removido?plural(cheias,"nome","nomes"):cheias+" de "+vs.length));t.append(h);
   const bot=(classe,txt,k,rot,acao)=>{const b=el("button",classe,txt);b.type="button";b.dataset.k=k;b.setAttribute("aria-label",rot);b.onclick=acao;return b};
-  for(const [k,nome,salvando,meu,achou] of vs)if(nome){
+  for(const [k,nome,salvando,meu,achou,mexe] of vs)if(nome){
     const v=el("div","vaga cheia"+(meu?" meu":"")+(achou?" achou":""));
-    if(grava){
+    if(mexe){
       const n=bot("nm",nome,k,nome+": trocar nome em "+onde,()=>abrirNome(k,onde)),x=bot("x","×",k,"Tirar "+nome+" de "+onde,()=>remover(k,nome));
       salvando&&[n,x].forEach(ocupado);v.append(n,x);
     }else v.append(el("span","nm",nome));
@@ -524,7 +527,7 @@ function desenharTurno({d,tid,nomeT,removido,marcado,vs,onde,velho,fechado}){
   // um botão por turno: ocupa a primeira vaga livre ou, para quem só lê, marca o turno no pedido
   const q=livres.length;if(!q)return t;
   const leitor=grava===false,quantas=velho?plural(q,"vaga ficou aberta","vagas ficaram abertas"):plural(q,"vaga livre","vagas livres");
-  if(fechado||(velho&&leitor)){t.append(el("div","vaga parada",velho?quantas:plural(q,"vaga em aberto","vagas em aberto")));return t}
+  if(fechado||(velho&&(leitor||equipe))){t.append(el("div","vaga parada",velho?quantas:plural(q,"vaga em aberto","vagas em aberto")));return t}
   const salvando=livres.some(v=>v[2]),txt=salvando?"Salvando…":leitor?(marcado?"✓ No seu pedido":"Quero este"):velho?"Pôr nome":"Entrar";
   const b=bot("vaga livre",txt,leitor?p2(d)+"_"+tid:livres[0][0],txt+": "+(leitor?(marcado?"desmarcar ":"marcar "):"pôr nome em ")+onde+", "+quantas,()=>leitor?marcar(d,tid):ocupar(d,tid));
   b.append(el("span",null,quantas));b.dataset.n=q;if(leitor)b.setAttribute("aria-pressed",marcado);if(salvando)ocupado(b);
@@ -582,11 +585,19 @@ async function mexer(m,k,nome,esperado=""){
   const soltar=()=>soltando.set(id,ref.acquire({holder,ttlMs:1000}).then(()=>{},()=>{}));
   try{
     return await esperar((async()=>{
-      if(ref.mudar)return ref.mudar(x=>{        // banco com transação: confere e muda de uma vez, sem reserva
-        const atual=x?.nome||"";
-        if(atual!==esperado)return[nome&&atual&&chave(atual)===chave(nome)?"mesma":"ocupada"];
-        return["ok",nome?{...x,nome,em:new Date().toISOString()}:null];
-      });
+      if(ref.mudar){                            // banco com transação: confere e muda de uma vez, sem reserva
+        const outra=atual=>nome&&atual&&chave(atual)===chave(nome)?"mesma":"ocupada";
+        try{return await ref.mudar(x=>{
+          const atual=x?.nome||"";
+          if(atual!==esperado)return[outra(atual)];
+          return["ok",nome?{dono:meuId,...x,nome,em:new Date().toISOString()}:null];
+        })}catch(e){
+          // pelo link da equipe, a vaga que encheu nesse instante volta como falta de permissão
+          const s=semPermissao(e)&&equipe?await ref.get():null,atual=s?.exists&&s.data().nome||"";
+          if(s&&atual!==esperado)return outra(atual);
+          throw e;
+        }
+      }
       for(let voltas=0,esperas=0;voltas<3;){
         await soltando.get(id);
         const ini=Date.now(),a=await ref.acquire({holder,ttlMs:30000}),s=await ref.get(),x=s.exists?s.data():null,atual=x?.nome||"";
@@ -1173,9 +1184,9 @@ async function conectar(){
   try{
     if(!db&&local)db=bancoLocal();
     else if(nuvem){
-      const b=db||await bancoFirebase(window.ESCALA_FIREBASE),pode=await podeEditar(b);
+      const b=db||await bancoFirebase(window.ESCALA_FIREBASE),[pode,daEquipe]=await conferirAcesso(b);
       if(vez!==vezConectar)return;            // a conta mudou enquanto conferia
-      db=b;grava=pode;if(!grava)lembrarMarcas();
+      db=b;grava=pode;equipe=daEquipe;if(!grava)lembrarMarcas();
     }else if(!db){
       window.claude.use("downloads").then(x=>{downloads=x;$("baixar").hidden=!x},()=>{});
       const [banco,u]=await Promise.all([window.claude.use("db"),window.claude.use("user").catch(()=>null)]);
@@ -1255,15 +1266,28 @@ async function bancoFirebase(conf){
     mudar:f=>F.runTransaction(fs,async t=>{const s=await t.get(r),[fim,novo]=f(s.exists()?s.data():null);if(novo)t.set(r,novo);else if(novo===null)t.delete(r);return fim})}};
   const lista=(c,r)=>({get:async()=>lote(await F.getDocsFromServer(r)),onSnapshot:ouvir(r,lote),limit:n=>lista(c,F.query(r,F.limit(n))),doc:id=>doc(c+"/"+id)});
   await auth.authStateReady();
+  const lerConta=u=>{meuId=u?.uid||"";conta=u&&!u.isAnonymous?u:null};
   if(!sessao){
-    conta=auth.currentUser;
-    sessao={entrar:()=>{const g=new U.GoogleAuthProvider();g.setCustomParameters({prompt:"select_account"});return U.signInWithPopup(auth,g)},sair:()=>U.signOut(auth)};
-    U.onAuthStateChanged(auth,u=>{if(u?.uid===conta?.uid)return;conta=u;grava=false;nomesAntes.clear();toast("");conectar()});
+    lerConta(auth.currentUser);
+    /* identificação invisível deste aparelho, aceita só com o código do link */
+    const naEquipe=async()=>{if(!auth.currentUser)lerConta((await U.signInAnonymously(auth)).user);await F.setDoc(F.doc(fs,"membros/"+meuId),{codigo})};
+    sessao={naEquipe,entrar:()=>{const g=new U.GoogleAuthProvider();g.setCustomParameters({prompt:"select_account"});return U.signInWithPopup(auth,g)},sair:()=>U.signOut(auth)};
+    U.onAuthStateChanged(auth,u=>{if((u?.uid||"")===meuId||(u?.isAnonymous&&!meuId))return;lerConta(u);grava=equipe=false;nomesAntes.clear();toast("");conectar()});
   }
   return{doc,collection:c=>lista(c,F.collection(fs,c))};
 }
 /* quem edita está em firestore.rules: só o responsável consegue ler este endereço, exista ou não o documento */
 const podeEditar=b=>conta?b.doc("acesso/responsavel").get().then(()=>true,e=>semPermissao(e)?false:null):false;
+/* [grava, é pelo link da equipe]: primeiro vê se a conta é do responsável; senão, usa o código do link */
+async function conferirAcesso(b){
+  const pode=await podeEditar(b);if(pode!==false||!codigo)return[pode,false];
+  try{await sessao.naEquipe();codigoRuim=false;guardar.por("escala-codigo",codigo);return[true,true]}
+  catch(e){
+    if(semPermissao(e)){codigoRuim=true;codigo="";guardar.por("escala-codigo","");return[false,false]}
+    if(/^auth\/(admin-restricted-operation|operation-not-allowed|configuration-not-found)$/.test(e?.code))aviso("config","Falta ligar o login anônimo no Firebase, em Authentication, Sign-in method.",true);
+    throw e;
+  }
+}
 async function entrarConta(){
   try{await sessao.entrar()}catch(e){
     const c=e?.code||"";if(/popup-closed|cancelled-popup/.test(c))return;
@@ -1434,11 +1458,16 @@ $("baixar").onclick=async()=>{
 };
 
 /* ---------- navegação ---------- */
-const doEndereco=()=>{const m=/^#(20\d\d)-(0[1-9]|1[0-2])$/.exec(location.hash);return m&&[+m[1],+m[2]-1]};
-function abrirMes(a,m){const d=new Date(a,m,1);ano=d.getFullYear();mes=d.getMonth();try{location.replace("#"+chaveMes())}catch(e){}assinar()}
+const doEndereco=()=>{const m=/^#(20\d\d)-(0[1-9]|1[0-2])(?=&|$)/.exec(location.hash);return m&&[+m[1],+m[2]-1]};
+const codigoDoEndereco=()=>/[#&]k=([\w-]{16,64})(?=&|$)/.exec(location.hash)?.[1]||"";
+/* o código fica no endereço, para o link copiado da barra continuar valendo */
+function enderecar(){try{location.replace("#"+chaveMes()+(codigo?"&k="+codigo:""))}catch(e){}}
+function abrirMes(a,m){const d=new Date(a,m,1);ano=d.getFullYear();mes=d.getMonth();enderecar();assinar()}
 $("ant").onclick=()=>{irDepois=0;abrirMes(ano,mes-1)};$("prox").onclick=()=>{irDepois=0;abrirMes(ano,mes+1)};
 $("hoje").onclick=()=>{if(ehMesAtual()&&pronto)return irHoje();irDepois=1;if(!ehMesAtual())abrirMes(hoje.getFullYear(),hoje.getMonth())};
-addEventListener("hashchange",()=>{const h=doEndereco();if(h&&(h[0]!==ano||h[1]!==mes))abrirMes(...h)});
+addEventListener("hashchange",()=>{
+  const k=nuvem&&codigoDoEndereco();if(k&&k!==codigo){codigo=k;codigoRuim=false;conectar()}
+  const h=doEndereco();if(h&&(h[0]!==ano||h[1]!==mes))abrirMes(...h)});
 $("nome").oninput=()=>{guardar.por("escala-nome",$("nome").value);erroNome("");if(filtro==="meus")calcularFiltro();desenhar()};
 $("busca").oninput=()=>{calcularFiltro();desenhar()};
 $("passados").onclick=()=>{verPassados=!verPassados;desenhar()};
@@ -1468,6 +1497,7 @@ function iniciar(est){
   $("res").open=matchMedia("(min-width:900px)").matches;
   window.claude?.hot?.snapshot?.(()=>({ano,mes,nome:$("nome").value,repetir:$("repetir").checked,marcas:[...marcas],colado:$("colado").value,turnoLivre:$("turnoLivre").value,recebendo:$("dlgRec").open}));
   nuvem=!window.claude?.use&&!!window.ESCALA_FIREBASE;local=!window.claude?.use&&!nuvem;
+  if(nuvem){codigo=codigoDoEndereco()||guardar.ler("escala-codigo")||"";if(codigo)enderecar()}
   if(local||nuvem)$("baixar").hidden=false;
   if(local)grava=true;
   conectar();
