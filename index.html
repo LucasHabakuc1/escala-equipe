@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escala</title>
+<meta name="claude:search" content="Escala mensal de turnos em forma de calendário de parede. A pessoa escreve o nome uma vez e toca nas vagas livres, podendo repetir toda semana. Quem não pode gravar monta um pedido para mandar ao responsável pelo WhatsApp. Mostra as vagas em aberto, filtra por dia com vaga, meus dias ou nome, e soma os turnos de cada um. O responsável recebe pedidos colados do WhatsApp, completa os que não foram entendidos, troca nomes, põe observação no dia ou avisa que não haverá escala, fecha o mês, ajusta turnos, vagas e dias, copia a semana ou o mês e baixa a planilha.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* folhinha de parede: faixa azul com o mês, papel branco, domingo e feriado em vermelho; o azul enche o dia conforme as vagas são ocupadas */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10151f);--ink:light-dark(#14203a,#e9edf5);--mut:light-dark(#4f5d77,#a5b1c6);--line:light-dark(#d5dce8,#2d3850);--band:light-dark(#17408f,#142f69);--acc:light-dark(#1d55b8,#8db4ff);--on:light-dark(#fff,#0d1730);--fill:light-dark(#d9e6fb,#22386a);--soft:light-dark(#f3f6fb,#182030);--red:light-dark(#b8241c,#ff968c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* --q é a altura da barra do nome, medida pelo programa: o que recebe foco nunca fica embaixo dela */
+html{scroll-padding-top:calc(var(--q,0px) + 8px);scroll-padding-bottom:16px}
+html.combarra{scroll-padding-bottom:96px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}
+h1,.num,.mes{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:16px}
+button,input,textarea,select{font:inherit;color:inherit}
+button,.bt{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer;touch-action:manipulation}
+.bt{display:inline-flex;align-items:center;color:inherit;text-decoration:none}
+button.pri,.bt.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}
+button:disabled,input:disabled{opacity:.6;cursor:default}
+[aria-disabled=true]{cursor:default}
+input:not([type=checkbox]),textarea,select{min-height:44px;background:var(--bg);border:1px solid var(--mut);border-radius:8px;padding:9px 11px;color:var(--ink)}
+input[aria-invalid],textarea[aria-invalid]{border:2px solid var(--red)}
+::placeholder{color:var(--mut);opacity:1}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc);margin:0;flex:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+.erro{color:var(--red);font-weight:600}
+.erro:empty{display:none}
+.dica{font-size:.95rem;color:var(--mut)}
+@media (hover:hover) and (pointer:fine){button:not(:disabled):hover,.bt:hover{border-color:var(--acc)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.topo{background:var(--band);color:#fff;padding:14px 0 18px}
+.topo .wrap{display:grid;gap:10px}
+.tit{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.topo h1{font-size:1.5rem;font-weight:600;overflow-wrap:anywhere}
+.nav{display:flex;align-items:center;gap:6px;margin-left:-10px}
+.mes{font-size:clamp(2.2rem,9vw,3.6rem);text-wrap:balance}
+.topo button{background:transparent;border-color:#ffffff66;color:#fff}
+.topo :focus-visible{outline-color:#fff}
+.nav button{border-color:transparent;font-size:2rem;line-height:1;width:44px;padding:0 0 4px;flex:none}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+@media (hover:hover) and (pointer:fine){.topo button:not(:disabled):hover{background:#ffffff1f;border-color:#fff}}
+@media (max-width:480px){.acts button{padding-inline:10px}}
+@media (min-width:760px){.topo{padding:20px 0 22px}.topo .wrap{grid-template-columns:1fr auto;align-items:end;gap:14px}.tit{grid-column:1/-1}#placar{grid-column:1}.acts{grid-column:2;grid-row:2/4;justify-content:flex-end}}
+#aviso p{padding:12px 0;border-bottom:1px solid var(--line)}
+</style>
+<header class="topo"><div class="wrap">
+  <div class="tit"><h1 id="titulo">Escala</h1><button id="hoje">Hoje</button></div>
+  <div class="nav"><button id="ant" aria-label="Mês anterior">‹</button><h2 class="mes" id="mes"></h2><button id="prox" aria-label="Próximo mês">›</button></div>
+  <p id="placar">Carregando a escala…</p>
+  <div class="acts"><button id="copiar">Copiar escala</button><button id="baixar" aria-label="Baixar planilha" hidden>Planilha</button><button id="abrirFerr" hidden>Ferramentas</button><button id="conta" hidden>Fazer login</button></div>
+</div></header>
+
+<style>
+.quem{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0 12px;border-bottom:2px solid var(--ink)}
+.quem>label{font-weight:700;display:block;margin-bottom:5px}
+.linha{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}
+#nome{flex:1 1 220px;width:100%}
+.chk{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+#subir{margin-left:auto}
+/* no celular o rótulo rola para fora e só o campo fica preso no alto */
+@media (max-width:759px){.quem{top:-32px;padding-bottom:4px}}
+@media (min-width:760px){#nome{flex:0 1 460px}}
+@media (max-height:480px){.quem{position:static}}
+.corpo{display:grid;padding-block:18px 96px;gap:14px}
+.grade{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.grade>span{text-align:center;font-size:.85rem;color:var(--mut);font-weight:600;padding-bottom:2px}
+.grade>span:first-child{color:var(--red)}
+.cel{--p:0%;padding:4px 0 5px;min-height:52px;border-radius:6px;text-align:center;background:linear-gradient(to top,var(--fill) var(--p),transparent var(--p));font-weight:400}
+.cel .num{display:block;font-size:1.45rem}
+.cel small{font-size:.82rem;color:var(--mut);font-variant-numeric:tabular-nums}
+.cel.cheio small{color:var(--ink);font-weight:700}
+.cel.passou,.cel.fora{color:var(--mut);opacity:1}
+.cel.fora{border-color:transparent}
+.cel.fora .num,.cel.passou .num{font-weight:600}
+.cel.hoje{outline:2px solid var(--acc);outline-offset:-2px}
+.cel[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.cel[aria-pressed=true] .num{color:inherit}
+.num.ver{color:var(--red)}
+.cal{outline:none}
+.legenda{font-size:.9rem;color:var(--mut);margin-top:8px}
+.res{border-block:1px solid var(--line)}
+.res summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer}
+.res summary::after{content:"mostrar";font-weight:400;color:var(--mut)}.res[open] summary::after{content:"esconder"}
+.res ul{list-style:none;margin:0;padding:0 0 8px}
+.pess{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;text-align:left;border:0;border-radius:6px;padding:7px 6px;font-weight:400}
+.pess b{overflow-wrap:anywhere;font-weight:600}.pess i{font-style:normal;font-variant-numeric:tabular-nums}
+.pess u{grid-column:1/-1;height:5px;border-radius:3px;background:var(--acc);text-decoration:none;margin-top:4px}
+@media (hover:hover) and (pointer:fine){.pess:hover{background:var(--soft)}}
+.lado{display:grid;gap:14px}
+@media (min-width:900px){.corpo{grid-template-columns:350px minmax(0,1fr);gap:36px;align-items:start}.lado{gap:20px;position:sticky;top:calc(var(--q,0px) + 16px);max-height:calc(100vh - var(--q,0px) - 32px);overflow-y:auto;padding:3px}}
+
+.filtros{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+.filtros button[aria-pressed=true]{background:var(--fill);border-color:var(--acc)}
+#busca{flex:1 1 190px;width:100%}
+.dia{display:grid;grid-template-columns:92px minmax(0,1fr);gap:16px;padding:16px 0;border-bottom:1px solid var(--line);outline:none}
+.data .num{font-size:3.2rem;line-height:.9}
+.data p{font-weight:600;margin-top:4px}
+.data .fer{color:var(--red);font-size:.9rem;line-height:1.25}
+.data .ehoje{color:var(--acc)}
+.obs{background:var(--soft);border-radius:8px;padding:8px 12px;margin-bottom:12px;overflow-wrap:anywhere}
+.semesc{font-weight:600}
+.turnos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px 20px}
+.turno h3{margin:0 0 6px;font-size:1rem;display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
+.turno h3 span{color:var(--mut);font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vaga{display:flex;align-items:center;width:100%;min-height:46px;border-radius:8px;margin-bottom:6px;text-align:left}
+.cheia{background:var(--fill);font-weight:600;gap:4px}
+.cheia .nm{flex:1;overflow-wrap:anywhere;padding:6px 0 6px 12px;text-align:left}
+.cheia button{border:0;background:transparent;color:inherit}
+.cheia button.nm{text-decoration:underline dotted 1px;text-underline-offset:4px}
+.cheia .x{width:44px;padding:0;font-size:1.35rem;line-height:1;font-weight:400;flex:none}
+.cheia.meu{background:var(--acc);color:var(--on)}
+.cheia.achou{outline:2px solid var(--acc);outline-offset:-2px}
+.cheia :focus-visible{outline-color:currentColor;outline-offset:-4px}
+.livre,.parada{border:1px dashed var(--mut);color:var(--mut);background:transparent;font-weight:400;padding-left:11px}
+.parada{border-color:transparent}
+.livre{justify-content:space-between;gap:8px;padding-right:12px;border-color:var(--acc);color:var(--acc);font-weight:600}
+.livre span{font-weight:400;color:var(--mut)}
+.livre[aria-pressed=true]{border:2px solid var(--acc);background:var(--fill);color:var(--ink);font-weight:600;padding-left:10px}
+@media (hover:hover) and (pointer:fine){.livre:not(:disabled):hover{border-style:solid;background:var(--soft)}}
+.vazio{padding:26px 0;display:grid;gap:12px;justify-items:start}
+#passados{margin:12px 0 0}
+@media (max-width:480px){.dia{grid-template-columns:62px minmax(0,1fr);gap:12px}.data .num{font-size:2.6rem}.data p{font-size:.9rem}.data .fer{font-size:.82rem;overflow-wrap:anywhere}}
+
+/* sem banco: só o pedido simples */
+#foraCx{display:grid;gap:14px;align-content:start;justify-items:start}
+#foraCx label{display:grid;gap:5px;font-weight:700;width:100%;max-width:460px}
+.semconta :is(#placar,.acts,#hoje,.res,main,#rep){display:none}
+.semconta .quem{position:static;border-bottom:0;padding-bottom:0}
+.semconta .cal{display:flex;flex-direction:column}
+.semconta .legenda{order:-1;margin:0 0 10px;font-size:1rem;font-weight:700;color:var(--ink)}
+</style>
+<div class="wrap">
+<div id="aviso" role="status"></div>
+<div class="quem" id="quem">
+  <label for="nome" id="rotNome">Quem vai para a escala?</label>
+  <div class="linha"><input id="nome" list="conhecidos" maxlength="80" autocomplete="name" spellcheck="false" placeholder="Nome e sobrenome…" aria-describedby="erroNome"><label class="chk" id="rep"><input type="checkbox" id="repetir">Repetir toda semana</label><button id="subir" hidden>Calendário</button></div>
+  <datalist id="conhecidos"></datalist>
+  <p id="erroNome" class="erro" role="alert"></p>
+</div>
+<div class="corpo">
+<div class="lado">
+  <section class="cal" id="cal" tabindex="-1" aria-label="Calendário do mês">
+    <div class="grade" id="grade"></div>
+    <p class="legenda" id="legenda">O azul mostra quanto do dia já está preenchido. Toque num dia para ir até ele.</p>
+  </section>
+  <details class="res" id="res" hidden><summary id="resT">Turnos por pessoa</summary><ul id="pessoas"></ul></details>
+</div>
+<div id="foraCx" hidden>
+  <label>Qual turno?<input id="turnoLivre" maxlength="40" autocomplete="off" placeholder="Dia todo"></label>
+  <p id="erroFora" class="erro" role="alert"></p>
+  <button class="pri" id="montar">Montar pedido</button>
+  <p class="dica">As vagas livres não aparecem aqui: o responsável confere e confirma. Para ver a escala, entre na sua conta do Claude e abra este link de novo.</p>
+</div>
+<main>
+  <div class="filtros" role="group" aria-label="Quais dias mostrar"><button data-f="todos" aria-pressed="true">Todos</button><button data-f="livres" aria-pressed="false">Com vaga</button><button data-f="meus" aria-pressed="false">Meus dias</button><input id="busca" type="search" maxlength="80" autocomplete="off" placeholder="Buscar nome…" aria-label="Buscar nome na escala"></div>
+  <button id="passados" hidden></button>
+  <div id="lista"></div>
+</main>
+</div>
+</div>
+
+<style>
+dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:20px;overflow-y:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#0a122199}
+.form{display:grid;gap:16px}.form h2{font-size:1.4rem;line-height:1.2;overflow-wrap:anywhere}
+.form .campo{display:grid;gap:5px;font-weight:600}
+.campo :is(input,select,textarea),#foraCx input{font-weight:400}
+.form .campo small{font-weight:400;font-size:.95rem;color:var(--mut)}
+.form fieldset{border:0;padding:0;margin:0}.form legend{font-weight:600;padding:0;margin-bottom:6px}
+.form textarea{width:100%;resize:vertical}
+.dias{display:flex;flex-wrap:wrap;gap:0 18px}
+.tl{display:grid;grid-template-columns:minmax(0,1fr) 64px 78px;gap:8px;margin-bottom:8px}
+.tl .erro{grid-column:1/-1}
+.tl button{padding-inline:0}
+.tl.cab{font-size:.9rem;color:var(--mut);margin-bottom:2px}
+.fim{display:flex;gap:8px;flex-wrap:wrap}
+.menu{display:grid}
+.menu button{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 4px;text-align:left}
+#confFechar{padding:12px 4px;border-bottom:1px solid var(--line)}#confFechar p{margin-bottom:10px;font-weight:600}
+.menu #confFechar button{border:1px solid var(--line);border-radius:8px;padding:8px 14px}.menu #confFechar .pri{border-color:var(--acc)}
+.menu>button span{display:block;font-weight:400;color:var(--mut)}
+@media (hover:hover) and (pointer:fine){.menu button:hover{background:var(--soft)}}
+#itens h3{font-size:1.05rem;margin:16px 0 4px}
+#itens ul{list-style:none;margin:0;padding:0}
+#itens .chk,#itens li>button{grid-column:2;justify-self:start}
+#itens small.forte{color:var(--ink);font-weight:600}
+.ajuste{grid-column:1/-1}
+.ajuste summary{min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--acc);cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+.ajuste form{display:grid;gap:10px;background:var(--soft);border-radius:8px;padding:12px}
+.ajuste form .pri{justify-self:start}
+.dois{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px}
+.dois :is(input,select){width:100%}
+.pe{position:sticky;bottom:-20px;background:var(--bg);padding:12px 0 20px;margin-bottom:-20px;border-top:1px solid var(--line)}
+#dlgRec{scroll-padding-bottom:140px}
+#itens li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:2px 10px;padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#itens b{color:var(--mut)}#itens .sim b{color:var(--acc)}#itens .nao b{color:var(--red)}
+#itens small{grid-column:2;font-size:.95rem;color:var(--mut)}
+#barra{position:fixed;z-index:4;inset:auto 0 0;background:var(--bg);border-top:2px solid var(--ink);padding:10px 16px}
+#barra div{max-width:1148px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
+#toast{position:fixed;z-index:5;left:50%;translate:-50% 0;bottom:16px;width:max-content;max-width:calc(100vw - 24px)}
+.combarra #toast{bottom:84px}
+#toast.on{display:flex;gap:8px;align-items:center;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 10px 8px 16px;box-shadow:0 8px 24px #0004}
+#toast.on.ruim{border-left:6px solid light-dark(#ff968c,#b8241c)}
+#toast span:not(:empty){flex:1;padding-block:6px;overflow-wrap:anywhere}
+#toast button{background:transparent;color:inherit;border-color:currentColor;flex:none}
+#toast :focus-visible{outline-color:currentColor}
+</style>
+<div id="barra" hidden><div><span id="barraT" role="status"></span><button class="pri" id="verPedido">Ver pedido</button></div></div>
+
+<dialog id="dlgPedido" aria-labelledby="pedT"><div class="form">
+  <h2 id="pedT">Pedido pronto</h2>
+  <p>Mande para o responsável. Seu nome só entra na escala depois que o responsável incluir.</p>
+  <textarea id="pedTexto" rows="8" readonly aria-label="Texto do pedido"></textarea>
+  <p id="pedMsg" role="status" hidden></p>
+  <div class="fim"><a class="bt pri" id="pedZap" target="_blank" rel="noopener">Abrir no WhatsApp</a><button id="pedCopiar">Copiar</button><button id="pedLimpar">Desmarcar tudo</button><button data-fechar>Fechar</button></div>
+</div></dialog>
+
+<dialog id="dlgCopiar" aria-labelledby="copT"><div class="form">
+  <h2 id="copT">Copiar para o WhatsApp</h2>
+  <label class="campo">O que copiar<select id="copOque"><option value="escala">Escala com os nomes</option><option value="livres">Só as vagas livres</option></select></label>
+  <label class="campo">Período<select id="copPeriodo"></select></label>
+  <label class="chk" id="copAbertasCx"><input type="checkbox" id="copAbertas">Mostrar também as vagas em aberto</label>
+  <textarea id="copTexto" rows="8" readonly aria-label="Texto para copiar"></textarea>
+  <p id="copMsg" role="status" hidden></p>
+  <div class="fim"><button class="pri" id="copBt">Copiar</button><button data-fechar>Fechar</button></div>
+</div></dialog>
+
+<dialog id="dlgFerr" aria-labelledby="ferT"><div class="form">
+  <h2 id="ferT">Ferramentas do responsável</h2>
+  <div class="menu">
+    <button id="abrirRec">Receber pedidos<span>Cole as mensagens do WhatsApp e confira antes de pôr na escala.</span></button>
+    <button id="abrirObs">Observação do dia<span>Um recado que todos veem, ou dia sem escala, como feriado.</span></button>
+    <button id="fecharMes"></button>
+    <div id="confFechar" hidden><p id="confTxt"></p><div class="fim"><button class="pri" id="simFechar">Sim, fechar o mês</button><button id="naoFechar">Voltar</button></div></div>
+    <button id="abrirCfg">Configurar escala<span>Turnos, vagas, dias da semana e WhatsApp para os pedidos.</span></button>
+  </div>
+  <p class="dica">Para corrigir um nome, toque nele na escala. O × tira a pessoa da vaga.</p>
+  <div class="fim"><button data-fechar>Fechar</button></div>
+</div></dialog>
+
+<dialog id="dlgRec" aria-labelledby="recT"><div class="form">
+  <h2 id="recT">Receber pedidos</h2>
+  <label class="campo">Mensagens do WhatsApp<small>Serve o pedido feito nesta página ou uma resposta como “Maria Silva 05/01 dia todo”.</small><textarea id="colado" rows="6" placeholder="Cole aqui…"></textarea></label>
+  <div class="fim"><button id="conferir">Conferir</button><button id="limparRec">Limpar</button></div>
+  <p id="recErro" class="erro" role="alert"></p>
+  <div id="previa" hidden><p id="recResumo" role="status" style="font-weight:600"></p><div id="itens"></div></div>
+  <p id="recFeito" role="status"></p>
+  <div class="fim pe"><button class="pri" id="aplicar" hidden>Aplicar</button><button id="desfazerLote" hidden></button><button data-fechar>Fechar</button></div>
+</div></dialog>
+
+<dialog id="dlgNome" aria-labelledby="nomT"><form class="form" id="fNome" novalidate>
+  <h2 id="nomT">Trocar nome</h2>
+  <p id="nomOnde"></p>
+  <label class="campo">Nome completo<input id="nomNovo" maxlength="80" autocomplete="off" spellcheck="false" list="conhecidos" aria-describedby="nomErro"></label>
+  <p id="nomErro" class="erro" role="alert"></p>
+  <div class="fim"><button class="pri" id="nomSalvar">Salvar nome</button><button type="button" data-fechar>Cancelar</button></div>
+</form></dialog>
+
+<dialog id="dlgObs" aria-labelledby="obsT"><form class="form" id="fObs" novalidate>
+  <h2 id="obsT">Observação do dia</h2>
+  <label class="campo">Dia<select id="obsDia"></select></label>
+  <label class="campo">Recado, até 80 letras<input id="obsTexto" maxlength="80" autocomplete="off" placeholder="Inventário, chegar às 6h…"><small>Deixe em branco para tirar o recado.</small></label>
+  <label class="chk"><input type="checkbox" id="obsSem">Não haverá escala neste dia</label>
+  <p class="dica" id="obsNomes" hidden></p>
+  <p id="obsErro" class="erro" role="alert"></p>
+  <div class="fim"><button class="pri" id="obsSalvar">Salvar</button><button type="button" data-fechar>Cancelar</button></div>
+</form></dialog>
+
+<dialog id="dlg" aria-labelledby="cfgT"><form id="cfg" class="form" novalidate>
+  <h2 id="cfgT">Configurar escala</h2>
+  <label class="campo">Nome da escala<input id="cTitulo" maxlength="60" autocomplete="off"></label>
+  <fieldset><legend>Turnos ou funções</legend>
+    <div class="tl cab" aria-hidden="true"><span>Nome e horário</span><span>Vagas</span></div>
+    <div id="cTurnos"></div><button type="button" id="addTurno">Adicionar turno</button></fieldset>
+  <fieldset><legend>Dias da semana na escala</legend><div class="dias" id="cDias"></div></fieldset>
+  <label class="campo">WhatsApp do responsável (opcional)<input id="cFone" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="DDD e número"><small>Os pedidos já abrem nessa conversa. Quem abrir a escala consegue ver o número.</small></label>
+  <p id="cErro" class="erro" role="alert"></p>
+  <div class="fim"><button class="pri" id="cSalvar">Salvar configuração</button><button type="button" data-fechar>Cancelar</button></div>
+</form></dialog>
+<div id="toast"><span role="status"></span><span role="alert"></span><button hidden>Desfazer</button><button hidden>Fechar</button></div>
+
+<script src="config.js"></script>
+<script>
+{
+const MESES=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+const SEM=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
+const PADRAO={titulo:"Escala",turnos:[{id:"t1",nome:"Dia todo",vagas:2}],vagas:2,dias:[1,2,3,4,5,6],fone:"",removidos:{}};
+const REMOVIDO="Turno removido",MAX_DIA=32;
+const $=id=>document.getElementById(id);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const p2=n=>String(n).padStart(2,"0");
+const plural=(n,um,varios)=>n+" "+(n===1?um:varios);
+const chave=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+const guardar={ler(k){try{return localStorage.getItem(k)}catch(e){return null}},por(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const holder="h"+Math.random().toString(36).slice(2);
+
+let db=null,cfg=PADRAO,cfgBruta={},regs={},mesDoc={},ano,mes,unsub=[],unsubCfg=null,leuCfg=false,leuRegs=false,leuMes=false,pronto=false,carga="",timer;
+let grava=null;          // true grava, false só lê, null não se sabe: tenta e reage à recusa
+let nuvem=false,sessao=null,conta=null,vezConectar=0;   // Firebase de quem instalou (config.js) e a conta que fez login
+let fora=false,local=false,filtro="todos",diasFiltro=null,verPassados=false,irDepois=0,downloads=null;
+const pend=new Map(),nomesAntes=new Map();   // vagas sendo salvas (mês/vaga -> nome); nomes do mês anterior, para sugerir
+const marcas=new Set();                      // pedido: "AAAA-MM/DD_turno"; sem banco, o turno fica vazio
+const hoje=new Date();
+
+/* ---------- mês, feriados e contas ---------- */
+const chaveMes=(a=ano,m=mes)=>a+"-"+p2(m+1);
+const colecao=m=>db.collection("meses/"+m+"/vagas");
+const ehMesAtual=()=>ano===hoje.getFullYear()&&mes===hoje.getMonth();
+const passou=d=>new Date(ano,mes,d)<new Date(hoje.getFullYear(),hoje.getMonth(),hoje.getDate());
+const diaMes=(m,d)=>p2(d)+"/"+m.slice(5);     // ("2027-01",5) -> "05/01"
+
+/* feriados nacionais; a Sexta-feira Santa sai da data da Páscoa */
+const FIXOS={"01-01":"Ano Novo","04-21":"Tiradentes","05-01":"Dia do Trabalho","09-07":"Independência","10-12":"N. Sra. Aparecida","11-02":"Finados","11-15":"República","11-20":"Consciência Negra","12-25":"Natal"};
+function feriado(a,m,d){
+  const A=a%19,b=a/100|0,c=a%100,h=(19*A+b-(b>>2)-((b-((b+8)/25|0)+1)/3|0)+15)%30,l=(32+2*(b%4)+2*(c>>2)-h-c%4)%7,q=(A+11*h+22*l)/451|0,x=h+l-7*q+114;
+  const santa=new Date(a,(x/31|0)-1,x%31+1-2);
+  if(santa.getMonth()===m&&santa.getDate()===d)return"Sexta-feira Santa";
+  return FIXOS[p2(m+1)+"-"+p2(d)]||"";
+}
+/* vagas de um turno num dia: todas as que já têm nome (mesmo acima do limite atual) e as livres que faltam para completar */
+function chavesDe(R,d,t,naEscala=true){
+  const pre=p2(d)+"_"+t.id+"_",num=k=>+k.slice(pre.length),ks=Object.keys(R).filter(k=>k.startsWith(pre));
+  if(naEscala)for(let i=0;i<t.vagas&&ks.length<t.vagas;i++)if(!R[pre+i])ks.push(pre+i);
+  return ks.sort((a,b)=>num(a)-num(b));
+}
+const semEscala=d=>!!mesDoc.semEscala?.[p2(d)];
+const diaAberto=d=>cfg.dias.includes(new Date(ano,mes,d).getDay())&&!semEscala(d);
+/* vagas que dá para ocupar agora neste turno do dia */
+const livresDe=(d,t)=>mesDoc.fechado||!diaAberto(d)?[]:chavesDe(regs,d,t).filter(k=>!regs[k]&&!pend.has(chaveMes()+"/"+k));
+/* turnos que saíram da configuração e ainda têm nome no mês; o nome antigo do turno vem de config/geral, quando foi guardado */
+function removidos(){
+  const atuais=new Set(cfg.turnos.map(t=>t.id)),ids=[...new Set(Object.keys(regs).map(k=>k.split("_")[1]).filter(id=>!atuais.has(id)))].sort(),sem=ids.filter(id=>!cfg.removidos[id]);
+  return ids.map(id=>({id,removido:true,nome:REMOVIDO+(cfg.removidos[id]?" ("+cfg.removidos[id]+")":sem.length>1?" "+(sem.indexOf(id)+1):"")}));
+}
+/* o mês inteiro, dia a dia; nome de turno que saiu da configuração continua no dia */
+function diasDoMes(){
+  const out=[],n=new Date(ano,mes+1,0).getDate(),rem=removidos();
+  for(let d=1;d<=n;d++){
+    const s=new Date(ano,mes,d).getDay(),na=diaAberto(d),fechou=semEscala(d)&&cfg.dias.includes(s);
+    const turnos=[...cfg.turnos.map(t=>({id:t.id,nome:t.nome,ks:chavesDe(regs,d,t,na)})),...rem.map(t=>({...t,ks:chavesDe(regs,d,t,false)})).filter(t=>t.ks.length)];
+    const ks=turnos.flatMap(t=>t.ks),cheias=ks.filter(k=>regs[k]).length,obs=obsDe(d);
+    if(na||cheias||obs||fechou)out.push({d,s,obs,fechou,turnos:na?turnos:turnos.filter(t=>t.ks.length),total:ks.length,cheias});
+  }
+  return out;
+}
+const obsDe=d=>{const o=mesDoc.obs?.[p2(d)];return typeof o==="string"?o.trim().slice(0,80):""};
+const colunas=dias=>[...cfg.turnos,...removidos().filter(r=>dias.some(x=>x.turnos.some(t=>t.id===r.id)))];
+function porPessoa(dias=diasDoMes()){
+  const m=new Map();
+  for(const {d,turnos} of dias)for(const t of turnos)for(const k of t.ks){
+    const r=regs[k];if(!r)continue;
+    const c=chave(r.nome);if(!m.has(c))m.set(c,{nome:r.nome,total:0,turnos:{},dias:new Set()});
+    const p=m.get(c);p.total++;p.turnos[t.id]=(p.turnos[t.id]||0)+1;p.dias.add(d);
+  }
+  return[...m.values()].sort((a,b)=>b.total-a.total||a.nome.localeCompare(b.nome,"pt-BR"));
+}
+
+/* ---------- avisos ---------- */
+/* avisos que ficam: cada assunto tem o seu, então um não apaga o outro */
+const avisos=new Map();
+function aviso(qual,t,erro){
+  if(t)avisos.set(qual,[t,!!erro]);else avisos.delete(qual);
+  const novo=[...avisos.values()],sig=JSON.stringify(novo),a=$("aviso");
+  if(a.dataset.sig===sig)return;
+  a.dataset.sig=sig;a.replaceChildren(...novo.map(([t,e])=>el("p",e?"erro":"",t)));
+}
+function avisoBase(){
+  aviso("base",fora?"Escreva seu nome, marque os dias, diga o turno e mande o pedido pelo WhatsApp para o responsável."
+    :local?"Modo local: os nomes ficam salvos só neste navegador, neste aparelho."
+    :grava===false&&!mesDoc.fechado&&!/^(login|negado)$/.test(carga)?(conta?"Você entrou como "+conta.email+", que não edita esta escala. ":"")+"Para entrar na escala, toque nas vagas que você quer e mande o pedido ao responsável.":"");
+  aviso("fechado",pronto&&mesDoc.fechado?MESES[mes]+" "+ano+" está fechado: não dá mais para "+(grava===false?"pedir vaga":"pôr nomes")+" neste mês."+(grava?" Para reabrir, use Ferramentas.":""):"");
+}
+let tToast;
+/* resultado de uma ação: fica por cima da página em qualquer rolagem; erro só sai quando a pessoa fecha ou vem outro resultado */
+function toast(t,{desfazer,erro}={}){
+  const c=$("toast"),[info,alerta,bD,bF]=c.children;
+  (document.querySelector("dialog[open]")||document.body).append(c);
+  c.classList.toggle("on",!!t);c.classList.toggle("ruim",!!erro);
+  info.textContent=erro?"":t;alerta.textContent=erro?t:"";bD.hidden=!desfazer;bF.hidden=!erro;
+  bD.onclick=()=>{toast("");desfazer()};bF.onclick=()=>toast("");
+  clearTimeout(tToast);if(t&&!erro)tToast=setTimeout(()=>toast(""),desfazer?10000:6000);
+}
+const semPermissao=e=>e?.code==="invalid_argument"||e?.code==="permission-denied";   // Claude e Firebase
+function motivo(e){
+  if(semPermissao(e)){grava=false;lembrou=true;avisoBase();desenhar();return"Você não tem permissão para mudar esta escala."}
+  if(e?.code==="quota_exceeded")return"O espaço da escala acabou. Tire nomes de meses antigos.";
+  if(e?.code==="resource-exhausted")return"O limite diário do banco de dados acabou. Tente de novo amanhã.";
+  if(e?.code==="lento")return"A conexão está lenta demais e nada foi salvo. Tente de novo.";
+  return"O serviço não respondeu ou a internet caiu. Tente de novo.";
+}
+/* depois de 10 s sem resposta, avisa sem afirmar que deu certo nem que falhou */
+async function esperar(p,oque,volta="Pode valer"){
+  const t=setTimeout(()=>toast("Sem resposta há 10 segundos. Ainda não confirmado: "+oque+". "+volta+" quando a conexão voltar.",{erro:true}),10000);
+  try{return await p}finally{clearTimeout(t)}
+}
+
+/* ---------- desenho ---------- */
+const nomeAtual=()=>$("nome").value.trim().replace(/\s+/g," ");
+const quandoE=(d,s=new Date(ano,mes,d).getDay())=>SEM[s].toLowerCase()+", "+d+" de "+MESES[mes].toLowerCase();
+function calcularFiltro(){
+  // o filtro fica parado enquanto a pessoa preenche, para o dia não sumir debaixo do dedo
+  const eu=chave(nomeAtual()),b=chave($("busca").value),tem=(x,f)=>x.turnos.some(t=>t.ks.some(k=>regs[k]&&f(chave(regs[k].nome))));
+  diasFiltro=filtro==="todos"&&!b?null:new Set(diasDoMes().filter(x=>
+    (filtro==="todos"||(filtro==="livres"?x.cheias<x.total&&!passou(x.d)&&!mesDoc.fechado:tem(x,n=>n===eu)))&&(!b||tem(x,n=>n.includes(b)))).map(x=>x.d));
+  document.querySelectorAll("[data-f]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.f===filtro));
+}
+function mostrarTodos(){filtro="todos";$("busca").value="";calcularFiltro()}
+function desenhar(){
+  if(!fora)document.title=cfg.titulo;
+  $("titulo").textContent=cfg.titulo;$("mes").textContent=MESES[mes]+" "+ano;
+  $("abrirFerr").hidden=!grava||fora;$("conta").hidden=!sessao;$("conta").textContent=conta?"Sair da conta":"Fazer login";
+  $("rotNome").textContent=fora||grava===false?"Seu nome completo":"Quem vai para a escala?";
+  if(fora){desenharCal([]);desenharBarra();return}
+  const dias=pronto?diasDoMes():[],soma=f=>dias.reduce((s,x)=>s+f(x),0),total=soma(x=>x.total),cheias=soma(x=>x.cheias);
+  const abertas=soma(x=>ehMesAtual()&&passou(x.d)?0:x.total-x.cheias);
+  $("placar").textContent=pronto?cheias+" de "+plural(total,"vaga preenchida","vagas preenchidas")+", "+abertas+" em aberto"+(ehMesAtual()?" de hoje em diante":"")
+    :carga==="erro"?"A escala não carregou.":carga==="login"?"Faça login para ver a escala.":carga==="negado"?"Esta conta não tem acesso à escala.":"Carregando a escala…";
+  desenharCal(dias);desenharLista(dias);desenharPessoas(porPessoa(dias));desenharBarra();
+}
+function desenharCal(dias){
+  const g=$("grade"),foco=g.contains(document.activeElement)&&document.activeElement.dataset.dia,porDia=new Map(dias.map(x=>[x.d,x]));
+  g.replaceChildren(...["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map(s=>el("span",null,s)));
+  const n=new Date(ano,mes+1,0).getDate(),ini=new Date(ano,mes,1).getDay();
+  for(let d=1;d<=n;d++){
+    const x=porDia.get(d),s=(ini+d-1)%7,f=feriado(ano,mes,d),b=el("button","cel");b.type="button";b.dataset.dia=d;
+    if(d===1)b.style.gridColumnStart=ini+1;
+    b.append(el("span","num"+(s===0||f?" ver":""),d));
+    let rot=d+" de "+MESES[mes].toLowerCase()+", "+SEM[s].toLowerCase()+(f?", "+f:"")+(x?.obs?", "+x.obs:"");
+    if(fora){
+      const id=chaveMes()+"/"+p2(d)+"_",m=marcas.has(id);b.disabled=passou(d);b.setAttribute("aria-pressed",m);
+      b.onclick=()=>{marcas.has(id)?marcas.delete(id):marcas.add(id);$("erroFora").textContent="";desenhar()};
+    }else if(x){b.style.setProperty("--p",(x.total&&!x.fechou?100*x.cheias/x.total:0)+"%");b.append(el("small",null,x.total&&!x.fechou?x.cheias+"/"+x.total:"–"));
+      if(x.total&&!x.fechou&&x.cheias===x.total)b.classList.add("cheio");rot+=x.fechou?": não haverá escala":": "+x.cheias+" de "+x.total+" vagas preenchidas";b.onclick=()=>irPara(d)}
+    else{b.disabled=true;if(pronto){b.classList.add("fora");rot+=s===0?": folga":": fora da escala"}}
+    if(passou(d))b.classList.add("passou");
+    if(ehMesAtual()&&d===hoje.getDate())b.classList.add("hoje");
+    b.setAttribute("aria-label",rot);b.title=f;g.append(b);
+  }
+  if(foco)g.querySelector('[data-dia="'+foco+'"]')?.focus({preventScroll:true});
+}
+function irPara(d){
+  if(diasFiltro&&!diasFiltro.has(d))mostrarTodos();
+  if(passou(d))verPassados=true;
+  desenhar();
+  const s=$("d"+d);if(!s)return;
+  s.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});
+  s.focus({preventScroll:true});
+}
+function irHoje(){
+  const d=hoje.getDate(),alvo=diasDoMes().find(x=>x.d>=d);
+  mostrarTodos();
+  if(!alvo){desenhar();return toast("Hoje não está na escala.")}
+  irPara(alvo.d);if(alvo.d!==d)toast("Hoje não está na escala. Este é o próximo dia.");
+}
+function recado(L,txt,botao,acao){
+  const sig=JSON.stringify([txt,botao]);if(L.dataset.msg===sig)return;
+  L.dataset.msg=sig;const v=el("div","vazio");v.append(el("p",null,txt));
+  if(botao){const b=el("button",null,botao);b.type="button";b.onclick=acao;v.append(b)}
+  L.replaceChildren(v);
+}
+function desenharLista(dias){
+  const L=$("lista"),bp=$("passados");
+  if(!pronto){bp.hidden=true;
+    return carga==="login"?recado(L,"Esta escala só aparece para quem tem acesso.","Fazer login",entrarConta)
+      :carga==="negado"?recado(L,"A conta "+(conta?.email||"")+" não tem acesso a esta escala. Peça ao responsável.","Usar outra conta",entrarConta)
+      :carga==="erro"?recado(L,"Não foi possível carregar a escala. Verifique a conexão.","Tentar de novo",conectar)
+      :carga==="demora"?recado(L,"A escala ainda não carregou. Verifique a conexão.","Tentar de novo",conectar):recado(L,"Carregando a escala…")}
+  const antigos=new Map([...L.children].map(e=>[e.id,e])),eu=chave(nomeAtual()),b=chave($("busca").value),m=chaveMes(),fechado=!!mesDoc.fechado;
+  const af=document.activeElement,foco=L.contains(af)&&af.dataset.k&&'[data-k="'+af.dataset.k+'"]',noX=foco&&af.classList.contains("x");
+  let ver=diasFiltro?dias.filter(x=>diasFiltro.has(x.d)):dias;
+  const velhos=ehMesAtual()?ver.filter(x=>passou(x.d)).length:0;
+  bp.hidden=!velhos;bp.textContent=verPassados?"Esconder dias que já passaram":"Mostrar "+plural(velhos,"dia que já passou","dias que já passaram");
+  if(velhos&&!verPassados)ver=ver.filter(x=>!passou(x.d));
+  if(!ver.length){
+    if(!dias.length)return recado(L,"Nenhum dia da semana está marcado nesta escala."+(grava?" Abra Ferramentas, Configurar escala.":" Avise o responsável."));
+    const txt=b?"Ninguém com “"+$("busca").value.trim()+"” "+(filtro==="todos"?"na escala deste mês.":"nos dias deste filtro."):filtro==="livres"?"Não há vagas em aberto "+(ehMesAtual()?"de hoje em diante.":"neste mês."):filtro==="meus"?"“"+nomeAtual()+"” não está na escala deste mês.":"Os dias deste mês na escala já passaram.";
+    return recado(L,txt,diasFiltro?"Ver todos os dias":"",()=>{mostrarTodos();desenhar();document.querySelector("[data-f=todos]").focus()});
+  }
+  delete L.dataset.msg;
+  const novos=ver.map(({d,s,obs,fechou,turnos})=>{
+    const f=feriado(ano,mes,d),eHoje=ehMesAtual()&&d===hoje.getDate(),velho=passou(d);
+    const dados=turnos.map(t=>[t.id,t.nome,!!t.removido,marcas.has(m+"/"+p2(d)+"_"+t.id),t.ks.map(k=>{const n=regs[k]?.nome||"",c=n&&chave(n);return[k,n,pend.has(m+"/"+k),!!n&&c===eu,!!b&&!!n&&c.includes(b)]})]);
+    const sig=JSON.stringify([ano,mes,grava,fechado,velho,obs,fechou,dados]),antes=antigos.get("d"+d);
+    if(antes&&antes.dataset.sig===sig)return antes;       // só refaz o dia que mudou
+    const sec=el("section","dia"),quando=quandoE(d,s);sec.id="d"+d;sec.tabIndex=-1;sec.dataset.sig=sig;sec.setAttribute("aria-label",quando);
+    const data=el("div","data"),corpo=el("div");data.append(el("div","num"+(s===0||f?" ver":""),p2(d)),el("p",null,SEM[s]));
+    if(f)data.append(el("p","fer",f));if(eHoje)data.append(el("p","ehoje","Hoje"));
+    if(fechou)corpo.append(el("p","obs semesc","Não haverá escala neste dia."));
+    if(obs)corpo.append(el("p","obs",obs));
+    const ts=el("div","turnos");
+    for(const [tid,nomeT,removido,marcado,vs] of dados)ts.append(desenharTurno({d,tid,nomeT,removido,marcado,vs,onde:nomeT+", "+quando,velho,fechado}));
+    corpo.append(ts);sec.append(data,corpo);return sec;
+  });
+  if(novos.length!==L.children.length||novos.some((e,i)=>L.children[i]!==e))L.replaceChildren(...novos);
+  if(foco&&document.activeElement===document.body)(noX&&L.querySelector(foco+".x")||L.querySelector(foco)||$("d"+ +af.dataset.k.slice(0,2)))?.focus({preventScroll:true});
+}
+/* salvando: sem ação, mas ainda com o foco do teclado */
+const ocupado=b=>{b.onclick=null;b.setAttribute("aria-disabled","true")};
+function desenharTurno({d,tid,nomeT,removido,marcado,vs,onde,velho,fechado}){
+  const t=el("div","turno"),h=el("h3",null,nomeT),cheias=vs.filter(v=>v[1]).length,livres=vs.filter(v=>!v[1]);
+  h.append(el("span",null,removido?plural(cheias,"nome","nomes"):cheias+" de "+vs.length));t.append(h);
+  const bot=(classe,txt,k,rot,acao)=>{const b=el("button",classe,txt);b.type="button";b.dataset.k=k;b.setAttribute("aria-label",rot);b.onclick=acao;return b};
+  for(const [k,nome,salvando,meu,achou] of vs)if(nome){
+    const v=el("div","vaga cheia"+(meu?" meu":"")+(achou?" achou":""));
+    if(grava){
+      const n=bot("nm",nome,k,nome+": trocar nome em "+onde,()=>abrirNome(k,onde)),x=bot("x","×",k,"Tirar "+nome+" de "+onde,()=>remover(k,nome));
+      salvando&&[n,x].forEach(ocupado);v.append(n,x);
+    }else v.append(el("span","nm",nome));
+    t.append(v);
+  }
+  // um botão por turno: ocupa a primeira vaga livre ou, para quem só lê, marca o turno no pedido
+  const q=livres.length;if(!q)return t;
+  const leitor=grava===false,quantas=velho?plural(q,"vaga ficou aberta","vagas ficaram abertas"):plural(q,"vaga livre","vagas livres");
+  if(fechado||(velho&&leitor)){t.append(el("div","vaga parada",velho?quantas:plural(q,"vaga em aberto","vagas em aberto")));return t}
+  const salvando=livres.some(v=>v[2]),txt=salvando?"Salvando…":leitor?(marcado?"✓ No seu pedido":"Quero este"):velho?"Pôr nome":"Entrar";
+  const b=bot("vaga livre",txt,leitor?p2(d)+"_"+tid:livres[0][0],txt+": "+(leitor?(marcado?"desmarcar ":"marcar "):"pôr nome em ")+onde+", "+quantas,()=>leitor?marcar(d,tid):ocupar(d,tid));
+  b.append(el("span",null,quantas));b.dataset.n=q;if(leitor)b.setAttribute("aria-pressed",marcado);if(salvando)ocupado(b);
+  t.append(b);return t;
+}
+function desenharPessoas(pes){
+  $("res").hidden=!pes.length;$("resT").textContent="Turnos por pessoa ("+pes.length+")";
+  const sig=JSON.stringify([chaveMes(),pes.map(p=>[p.nome,p.total,[...p.dias]]),nomesAntes.get(chaveMes())]),lista=$("pessoas");
+  if(lista.dataset.sig===sig)return;
+  lista.dataset.sig=sig;const max=pes[0]?.total||1,foco=[...lista.children].findIndex(l=>l.contains(document.activeElement));
+  lista.replaceChildren(...pes.map(p=>{
+    const li=el("li"),b=el("button","pess"),u=el("u");b.type="button";u.style.width=100*p.total/max+"%";
+    b.append(el("b",null,p.nome),el("i",null,plural(p.total,"turno","turnos")),u);b.title="Dias "+[...p.dias].map(p2).join(", ");
+    b.onclick=()=>{filtro="todos";$("busca").value=p.nome;verPassados=true;calcularFiltro();desenhar();$("busca").scrollIntoView({block:"start"})};
+    li.append(b);return li;
+  }));
+  if(foco>=0)lista.children[foco]?.firstChild.focus({preventScroll:true});
+  const vistos=new Map();for(const n of [...pes.map(p=>p.nome),...(nomesAntes.get(chaveMes())||[])])if(!vistos.has(chave(n)))vistos.set(chave(n),n);
+  $("conhecidos").replaceChildren(...[...vistos.values()].sort((a,b)=>a.localeCompare(b,"pt-BR")).map(n=>{const o=el("option");o.value=n;return o}));
+}
+/* o pedido em montagem fica neste aparelho; dias que já passaram saem */
+const chaveMarcas=()=>fora?"escala-pedido-dias":"escala-pedido";
+function lembrarMarcas(){
+  if(!marcas.size)try{for(const x of JSON.parse(guardar.ler(chaveMarcas()))||[])if(/^20\d\d-\d\d\/\d\d_[a-z0-9]*$/.test(x)&&x.slice(0,10).replace("/","-")>=dataHoje())marcas.add(x)}catch(e){}
+  lembrou=true;
+}
+let lembrou=false;
+function desenharBarra(){
+  if(lembrou)guardar.por(chaveMarcas(),JSON.stringify([...marcas]));
+  const n=marcas.size,ver=!fora&&grava===false&&n>0;
+  $("barra").hidden=!ver;document.documentElement.classList.toggle("combarra",ver);
+  $("barraT").textContent=ver?plural(n,"turno no pedido","turnos no pedido"):"";
+  $("montar").textContent="Montar pedido"+(n?" ("+plural(n,"dia","dias")+")":"");
+}
+
+/* ---------- colocar, trocar e tirar nomes ---------- */
+function erroNome(t){$("erroNome").textContent=t||"";$("nome").toggleAttribute("aria-invalid",!!t);if(t)$("nome").focus()}
+/* arruma nome escrito todo em minúsculas ou todo em maiúsculas */
+function arrumarNome(n){
+  n=n.trim().replace(/\s+/g," ");
+  return n===n.toLowerCase()||n===n.toUpperCase()?n.toLowerCase().split(" ").map((p,i)=>i&&/^(de|da|do|das|dos|e)$/.test(p)?p:p[0].toUpperCase()+p.slice(1)).join(" "):n;
+}
+function nomeValido(vazio="Escreva o nome primeiro, depois toque na vaga."){
+  let n=nomeAtual();
+  if(n.split(" ").length<2){erroNome(n?"Escreva também o sobrenome.":vazio);return null}
+  n=arrumarNome(n);$("nome").value=n;guardar.por("escala-nome",n);erroNome("");return n;
+}
+const soltando=new Map();
+/* Reserva a vaga por 30 s, confere se ela ainda está como a pessoa viu e só então muda: nome novo, ou "" para tirar.
+   Se a conferência passou de 10 s, a reserva pode vencer antes da mudança: começa de novo.
+   Devolve "ok", "ocupada" (há outro nome), "mesma" (já é esta pessoa) ou "reservada" (outro aparelho está mexendo nela agora). */
+async function mexer(m,k,nome,esperado=""){
+  const id=m+"/"+k,ref=colecao(m).doc(k),dia=diaMes(m,+k.slice(0,2));pend.set(id,nome);desenhar();
+  // encurta a reserva para 1 s, para não prender quem vier corrigir em seguida
+  const soltar=()=>soltando.set(id,ref.acquire({holder,ttlMs:1000}).then(()=>{},()=>{}));
+  try{
+    return await esperar((async()=>{
+      if(ref.mudar)return ref.mudar(x=>{        // banco com transação: confere e muda de uma vez, sem reserva
+        const atual=x?.nome||"";
+        if(atual!==esperado)return[nome&&atual&&chave(atual)===chave(nome)?"mesma":"ocupada"];
+        return["ok",nome?{...x,nome,em:new Date().toISOString()}:null];
+      });
+      for(let voltas=0,esperas=0;voltas<3;){
+        await soltando.get(id);
+        const ini=Date.now(),a=await ref.acquire({holder,ttlMs:30000}),s=await ref.get(),x=s.exists?s.data():null,atual=x?.nome||"";
+        if(atual!==esperado){if(a.acquired)soltar();return nome&&atual&&chave(atual)===chave(nome)?"mesma":"ocupada"}
+        if(!a.acquired){
+          const falta=new Date(a.expiresAt)-Date.now();
+          if(!(falta<2500)||++esperas>3)return"reservada";
+          await new Promise(r=>setTimeout(r,Math.max(100,falta+30)));continue;
+        }
+        if(Date.now()-ini>10000){voltas++;continue}
+        if(nome){await ref.set({...x,nome,em:new Date().toISOString()});soltar()}else await ref.delete();
+        if(grava===null)grava=true;
+        return"ok";
+      }
+      throw{code:"lento"};
+    })(),nome?nome+", dia "+dia:"tirar "+esperado+" do dia "+dia,nome?"O nome pode entrar":undefined);
+  }finally{pend.delete(id);desenhar()}
+}
+const tirar=(m,k,nome)=>mexer(m,k,"",nome);
+/* tenta as vagas livres do turno em ordem: se a primeira foi ocupada nesse instante, serve a próxima */
+async function entrar(m,ks,nome){
+  let r="ocupada";
+  for(const k of ks){
+    let x=await mexer(m,k,nome);
+    if(x==="reservada"){       // espera quem reservou terminar: pode ser a própria pessoa em outro aparelho
+      pend.set(m+"/"+k,nome);desenhar();
+      try{
+        await new Promise(r=>setTimeout(r,800));
+        const s=await colecao(m).doc(k).get(),n=s.exists&&s.data().nome;if(n)x=chave(n)===chave(nome)?"mesma":"ocupada";
+      }finally{pend.delete(m+"/"+k);desenhar()}
+    }
+    if(x==="ok"||x==="mesma")return{r:x,k};
+    if(x==="reservada")r=x;
+  }
+  return{r};
+}
+const EM_USO="Outra pessoa está mexendo nesta vaga agora.",ESPERE="Tente de novo em alguns segundos.";
+/* esta pessoa já está (ou está entrando) neste turno do dia? */
+function jaEsta(d,t,nome){
+  const m=chaveMes(),eu=chave(nome);
+  return chavesDe(regs,d,t).some(k=>{const n=pend.get(m+"/"+k)||regs[k]?.nome;return n&&chave(n)===eu});
+}
+async function ocupar(d0,tid){
+  const nome=nomeValido();if(!nome)return;
+  const m=chaveMes(),t=cfg.turnos.find(x=>x.id===tid);if(!t)return;
+  if(jaEsta(d0,t,nome))return toast(nome+" já está em "+t.nome+" no dia "+diaMes(m,d0)+".",{erro:true});
+  const alvos=[[d0,livresDe(d0,t)]],cheios=[];
+  if($("repetir").checked)for(let d=d0+7;d<=new Date(ano,mes+1,0).getDate();d+=7){
+    if(jaEsta(d,t,nome)||!diaAberto(d))continue;
+    const ks=livresDe(d,t);ks.length?alvos.push([d,ks]):cheios.push(d);
+  }
+  const dobra=alvos.map(a=>a[0]).filter(d=>cfg.turnos.some(x=>x!==t&&jaEsta(d,x,nome))),lista=ds=>(ds.length===1?"dia ":"dias ")+ds.map(d=>diaMes(m,d)).join(", ");
+  const feitos=[];let i=0,erro=null,ultimo="";
+  for(;i<alvos.length;i++){
+    const [d,ks]=alvos[i];
+    try{const{r,k}=await entrar(m,ks,nome);ultimo=r;r==="ok"?feitos.push([d,k]):cheios.push(d)}catch(e){erro=e;break}
+  }
+  const desfazer=feitos.length?()=>desfazerEntrada(m,feitos.map(a=>a[1]),nome):null,dias=feitos.map(a=>a[0]);
+  const salvos=feitos.length?nome+" em "+t.nome+", "+lista(dias)+".":"";
+  if(erro){
+    const faltam=alvos.slice(i).map(a=>a[0]);let txt=motivo(erro)+" Não foi salvo: "+t.nome+", "+lista(faltam)+".";
+    if(semPermissao(erro)&&!mesDoc.fechado){faltam.forEach(d=>marcas.add(m+"/"+p2(d)+"_"+tid));desenhar();txt="Você não tem permissão para gravar nesta escala. "+t.nome+", "+lista(faltam)+", ficou marcado para o pedido: toque em Ver pedido."}
+    return toast((salvos?"Entrou: "+salvos+" ":"")+txt,{desfazer,erro:true});
+  }
+  if(!feitos.length){
+    const onde=t.nome+", dia "+diaMes(m,d0);
+    return toast(ultimo==="mesma"?nome+" já está em "+onde+"."
+      :ultimo==="reservada"?EM_USO+" "+nome+" não entrou em "+onde+". "+ESPERE
+      :"A vaga em "+onde+", acabou de ser ocupada por outra pessoa. "+nome+" não entrou. Escolha outra vaga.",{erro:true});
+  }
+  const avisa=dobra.filter(d=>dias.includes(d));
+  toast(salvos+(avisa.length?" Atenção: também está em outro turno no "+lista(avisa).replace("dias","dia")+".":"")+(cheios.length?" Sem vaga: "+lista(cheios)+".":""),{desfazer});
+}
+async function desfazerEntrada(m,ks,nome){
+  const ficou=[];
+  try{
+    for(const k of ks)if(await tirar(m,k,nome)!=="ok")ficou.push(diaMes(m,+k.slice(0,2)));
+    ficou.length?toast((ficou.length<ks.length?"Desfeito em parte. ":"Nada foi desfeito. ")+"A vaga mudou nesse meio tempo: dia "+ficou.join(", ")+". Confira na escala.",{erro:true}):toast("Desfeito.");
+  }catch(e){toast("Não deu para desfazer. "+motivo(e),{erro:true})}
+}
+async function remover(k,nome){
+  const m=chaveMes(),dia=diaMes(m,+k.slice(0,2));
+  try{
+    const r=await tirar(m,k,nome);
+    if(r!=="ok")return toast(r==="reservada"?EM_USO+" "+nome+" continua no dia "+dia+". "+ESPERE:"A vaga de "+nome+" no dia "+dia+" mudou nesse meio tempo e ninguém foi tirado. Confira na escala.",{erro:true});
+    toast(nome+" saiu do dia "+dia+".",{desfazer:async()=>{
+      try{const r=await mexer(m,k,nome);r==="ok"?toast(nome+" voltou para o dia "+dia+"."):toast((r==="reservada"?EM_USO+" ":"A vaga do dia "+dia+" já foi ocupada por outra pessoa. ")+nome+" não voltou.",{erro:true})}
+      catch(e){toast(nome+" não voltou para o dia "+dia+". "+motivo(e),{erro:true})}}});
+  }catch(e){toast(nome+" continua no dia "+dia+". "+motivo(e),{erro:true})}
+}
+let alvoNome=null;
+function abrirNome(k,onde){
+  alvoNome={m:chaveMes(),k,nome:regs[k].nome};$("nomOnde").textContent=alvoNome.nome+" em "+onde+".";
+  $("nomNovo").value=alvoNome.nome;$("nomErro").textContent="";$("nomSalvar").disabled=false;$("dlgNome").showModal();$("nomNovo").select();
+}
+$("fNome").onsubmit=async e=>{
+  e.preventDefault();
+  const {m,k,nome}=alvoNome,novo=arrumarNome($("nomNovo").value),falha=t=>{$("nomErro").textContent=t;$("nomNovo").focus()},dia=diaMes(m,+k.slice(0,2));
+  if(novo.split(" ").length<2)return falha("Escreva nome e sobrenome.");
+  if(novo===nome)return $("dlgNome").close();
+  const irmas=k.replace(/\d+$/,"");
+  if(m===chaveMes()&&Object.keys(regs).some(x=>x!==k&&x.startsWith(irmas)&&chave(regs[x].nome)===chave(novo)))return falha(novo+" já está neste turno.");
+  $("nomSalvar").disabled=true;
+  try{
+    const r=await mexer(m,k,novo,nome);
+    if(r!=="ok")return falha(r==="reservada"?EM_USO+" Nada foi trocado. "+ESPERE:"Esta vaga mudou nesse meio tempo. Nada foi trocado. Feche e confira na escala.");
+    $("dlgNome").close();
+    toast("Dia "+dia+": "+nome+" virou "+novo+".",{desfazer:async()=>{
+      try{await mexer(m,k,nome,novo)==="ok"?toast("Dia "+dia+": voltou a ser "+nome+"."):toast("A vaga do dia "+dia+" mudou de novo e não foi desfeita.",{erro:true})}
+      catch(e){toast("Não deu para desfazer. "+motivo(e),{erro:true})}}});
+  }catch(e){falha(motivo(e)+" O nome não foi trocado.")}
+  finally{$("nomSalvar").disabled=false}
+};
+
+/* ---------- pedido de quem não grava ---------- */
+function marcar(d0,tid){
+  const m=chaveMes(),id=d=>m+"/"+p2(d)+"_"+tid,t=cfg.turnos.find(x=>x.id===tid),nome=nomeAtual();
+  if(marcas.has(id(d0)))marcas.delete(id(d0));
+  else if(nome&&jaEsta(d0,t,nome))return toast(nome+" já está em "+t.nome+" no dia "+diaMes(m,d0)+".",{erro:true});
+  else for(let d=d0;d<=new Date(ano,mes+1,0).getDate();d+=$("repetir").checked?7:99)
+    if(livresDe(d,t).length&&!(nome&&jaEsta(d,t,nome)))marcas.add(id(d));
+  desenhar();
+}
+/* vaga marcada que encheu, ou mês que fechou, sai do pedido com aviso */
+function conferirMarcas(){
+  const m=chaveMes(),saiu=[],entrou=[],nome=nomeAtual();
+  for(const id of marcas){
+    const [mm,r]=id.split("/"),d=+r.slice(0,2),t=cfg.turnos.find(x=>x.id===r.slice(3));
+    if(t&&mm===m&&nome&&jaEsta(d,t,nome)){marcas.delete(id);entrou.push(diaMes(mm,d)+" "+t.nome)}
+    else if(!t||(mm===m&&!livresDe(d,t).length)){marcas.delete(id);saiu.push(diaMes(mm,d)+(t?" "+t.nome:""))}
+  }
+  if(entrou.length)toast("Você já está na escala: "+entrou.join(", ")+".");
+  if(saiu.length)toast("Saiu do seu pedido porque a vaga não está mais aberta: "+saiu.join(", ")+".",{erro:true});
+}
+function textoPedido(nome,livre=""){
+  let t=(fora?"*Pedido de escala*":"*Pedido de escala: "+cfg.titulo+"*")+"\nNome: "+nome+"\n",ult="";
+  const ordem=id=>cfg.turnos.findIndex(x=>x.id===id.split("_")[1]);
+  for(const id of [...marcas].sort((a,b)=>a.slice(0,10).localeCompare(b.slice(0,10))||ordem(a)-ordem(b))){
+    const [m,r]=id.split("/"),[a,mm]=m.split("-").map(Number),d=+r.slice(0,2);
+    if(m!==ult){t+="\n*"+MESES[mm-1]+" "+a+"*\n";ult=m}
+    t+=diaMes(m,d)+" ("+SEM[new Date(a,mm-1,d).getDay()].toLowerCase()+"): "+(fora?livre:cfg.turnos[ordem(id)].nome)+"\n";
+  }
+  return t.trim();
+}
+function abrirPedido(){
+  const nome=nomeValido("Escreva seu nome para montar o pedido.");if(!nome)return;
+  const livre=$("turnoLivre").value.trim().replace(/\s+/g," "),falha=t=>$("erroFora").textContent=t;
+  if(fora){
+    if(!marcas.size)return falha("Marque no calendário pelo menos um dia.");
+    if(!livre){falha("Escreva o turno que você quer.");return $("turnoLivre").focus()}
+    falha("");
+  }
+  const t=textoPedido(nome,livre);
+  $("pedTexto").value=t;$("pedMsg").hidden=true;
+  $("pedZap").href="https://wa.me/"+(cfg.fone.length<12&&cfg.fone?"55":"")+cfg.fone+"?text="+encodeURIComponent(t);
+  $("dlgPedido").showModal();
+}
+$("verPedido").onclick=$("montar").onclick=abrirPedido;
+$("pedLimpar").onclick=()=>{marcas.clear();$("dlgPedido").close();desenhar()};
+$("pedCopiar").onclick=()=>copiarTexto($("pedTexto"),$("pedMsg"),"Pedido copiado. Cole na conversa com o responsável.");
+async function copiarTexto(area,msg,ok){
+  msg.hidden=false;
+  try{await navigator.clipboard.writeText(area.value);msg.textContent=ok;return true}
+  catch(e){msg.textContent="Não deu para copiar sozinho. O texto está selecionado: use Copiar do seu aparelho.";area.focus();area.select();return false}
+}
+
+/* ---------- interpretar pedidos (funções puras: só dependem do que recebem) ---------- */
+const NOME_SEM={domingo:0,dom:0,segunda:1,seg:1,terca:2,ter:2,quarta:3,qua:3,quinta:4,qui:4,sexta:5,sex:5,sabado:6,sab:6};
+const semanaDe=p=>NOME_SEM[chave(p).replace(/[(),.:]/g,"").replace(/-feira$/,"")];
+/* quem fala em sair, faltar ou trocar nunca entra sozinho */
+const SAIDA=/\b(nao|nem|tir(a|o|ar|e|em|ando)|retir(a|o|ar|e)|remov(a|e|er)|desmar(car?|co|que)|desist(o|e|i|iu|ir)|cancel(a|o|ar|e|ou)|sair|sai|saio|saiu|troc(a|o|ar|ou)|troque|falt(ar|o|ei|ou|arei)|menos|exceto|lugar|substitu(ir|i|to|ta)|impossivel|atestado|exclu(i|ir|a|o|iu)|apag(a|ar|ue|o|ou)|risc(a|ar|que)|mud(a|ar|e|o|ou)|mov(e|er|a)|pass(a|ar|e|o|ou)|liber(a|ar|e|o|ou)|desistindo|esquec(e|a|er|i)|doente|ferias|ausente|cobr(e|ir|a))\b/;
+/* palavras que mostram que o trecho não é nome de pessoa */
+const NAO_NOME=new Set(("pode podem posso podia consigo quero queria gostaria preciso vou vai vamos vem tem ter estou esta ta to sou era ser fica ficar colocar coloca coloque bota botar poe por "+
+  "inclui incluir inclua marcar marca marque anota anotar add adicionar confirmo confirmar confirmado disponivel disponibilidade segue seguem sao falta folga feriado "+
+  "me eu ele ela voce vc minha minhas meu meus os as um uma ao aos para pra pro pelo pela com que se ou ate aqui aki ai la ja agora ainda mais tambem tb so sem todo todos toda todas tudo "+
+  "oi ola bom boa dia noite tarde manha obrigado obrigada valeu blz beleza ok sim favor pessoal gente equipe chefe turno turnos vaga vagas livre livres escala pedido nome data datas horario mes ano semana amanha hoje obs ass assinado exemplo").split(" ").concat(Object.keys(NOME_SEM)));
+const PARTICULA=/^(de|da|do|das|dos)$/i,SAUDACAO=new Set("oi ola bom boa dia tarde noite obrigado obrigada valeu ok por favor gente pessoal todos a".split(" "));
+const semEmoji=s=>s.replace(/\p{Extended_Pictographic}|[\ufe0f\u200d]/gu,"");
+const igualar=s=>chave(semEmoji(String(s)).replace(/[*_~`.,;:()[\]\-–—]/g," "));
+/* acha o turno pelo nome inteiro ou, se não for exato, pelo começo quando só um serve; devolve null na dúvida */
+function acharTurno(txt,turnos,exato,palavraInteira){
+  const c=igualar(txt);if(!c)return null;
+  const so=l=>l.length===1?l[0]:null,iguais=turnos.filter(t=>igualar(t.nome)===c);
+  if(iguais.length||exato)return so(iguais);
+  const curto=c.replace(/^((no|na|de|da|do|a|o|em|pela|turno|periodo) )+/,"");
+  const r=so(turnos.filter(t=>igualar(t.nome)===curto));if(r)return r;
+  // "doca 1" não pode virar "Doca 10"
+  return curto.length<3?null:so(turnos.filter(t=>{const n=igualar(t.nome);return n.startsWith(curto+(palavraInteira?" ":""))&&!(/\d$/.test(curto)&&/\d/.test(n[curto.length]||""))}));
+}
+/* "terça manhã" -> semana 2, turnos [Manhã]; "manhã e tarde" -> os dois; null se algum pedaço não for turno */
+function lerTurnos(txt,turnos,exato){
+  const inteiro=acharTurno(txt,turnos,true);if(inteiro)return{turnos:[inteiro]};
+  const ps=txt.split(/\s+/).filter(p=>/[\p{L}\d]/u.test(p));let sem;
+  if(ps.length&&semanaDe(ps[0])!==undefined)sem=semanaDe(ps.shift());
+  const resto=ps.join(" ");if(!resto)return{turnos:[],sem};
+  const um=acharTurno(resto,turnos,exato);if(um)return{turnos:[um],sem};
+  const varios=resto.split(/\s*[,/+]\s*|\s+e\s+/).filter(Boolean).map(p=>acharTurno(p,turnos,exato));
+  return varios.length>1&&varios.every(Boolean)?{turnos:[...new Set(varios)],sem}:null;
+}
+/* 2: é nome; 1: pode ser, alguém precisa conferir; 0: não é */
+function nivelNome(txt,conhecidos){
+  if(conhecidos.has(chave(txt)))return 2;
+  const ps=txt.trim().split(/\s+/),minuscula=p=>p[0]===p[0].toLowerCase(),c=chave(txt);
+  if(ps.length<2||ps.length>7||SAIDA.test(c)||!ps.every(p=>/^\p{L}[\p{L}'’.-]*$/u.test(p)&&!/^é$/i.test(p)&&!NAO_NOME.has(chave(p))))return 0;
+  if([...conhecidos.keys()].some(k=>(" "+c+" ").includes(" "+k+" ")))return 1;       // nome da escala com palavra a mais: "Reunião Ana Lima"
+  if(ps.every(minuscula))return 1;                                                // sem maiúscula e fora da escala, pode ser frase: "chego atrasado"
+  const e=ps.findIndex(p=>/^e$/i.test(p)),nomes=ps.filter(p=>!PARTICULA.test(p)&&!/^e$/i.test(p));
+  if(e>=0)return e>1&&ps.length-e===2?1:0;                                        // "Costa e Silva" ou "Ana Lima e Bia": não dá para saber
+  if(nomes.some(minuscula)&&!nomes.every(minuscula))return ps.length===2?1:0;     // "Maria Silva desistiu"
+  return nomes.filter(p=>p.length>(nomes.every(minuscula)?2:1)).length>1?2:1;
+}
+/* o que dá para aproveitar de uma linha que não foi entendida; só preenche quando há uma possibilidade */
+function pistas(l,ctx,conhecidos,nomeDoBloco){
+  const c=chave(l),p={};
+  const sabidos=[...conhecidos.values()].filter(n=>(" "+igualar(l)+" ").includes(" "+igualar(n)+" "));
+  const seqs=[];
+  for(const seg of l.split(/[^\p{L}\s'’-]+/u)){
+    let r=[];const fim=()=>{while(r.length&&PARTICULA.test(r.at(-1)))r.pop();if(r.filter(x=>!PARTICULA.test(x)).length>1)seqs.push(r.join(" "));r=[]};
+    for(const w of seg.split(/\s+/).filter(Boolean)){
+      const nome=w[0]!==w[0].toLowerCase()&&!/^é$/i.test(w)&&!NAO_NOME.has(chave(w))&&!SAIDA.test(chave(w))&&!acharTurno(w,ctx.turnos,false,true)&&!acharTurno(w,ctx.turnos,true);
+      nome||(r.length&&PARTICULA.test(w))?r.push(w):fim();
+    }
+    fim();
+  }
+  const achados=sabidos.length?sabidos:seqs;
+  if(achados.length===1)p.nome=achados[0];else if(!achados.length&&nomeDoBloco)p.nome=nomeDoBloco;
+  const ds=[...l.matchAll(DATA)],soltos=l.replace(DATA," ").match(/(?<![\d:])\d{1,2}(?![\d:hH])/g)||[];
+  if(ds.length===1&&!soltos.length){const x=lerData(ds[0],[ctx.ano,ctx.mes]);if(x.d){p.mes=x.mes;p.d=x.d}}
+  else if(!ds.length&&soltos.length===1&&/\bdia \d/.test(c)&&+soltos[0]>0&&+soltos[0]<=new Date(ctx.ano,ctx.mes+1,0).getDate()){p.mes=chaveMes(ctx.ano,ctx.mes);p.d=+soltos[0];p.semMes=true}
+  // com vários dias, o turno só vale se eles vierem juntos: "dia 5 e 6 de tarde"
+  if(ds.length+soltos.length>1&&!/^\D*\d[\d/]*(\s*(,|e)\s*(dia )?\d[\d/]*)+\D*$/i.test(l))return p;
+  const ws=igualar(l.replace(/[?!]/g," ")).replace(/\b(bom dia|boa tarde|boa noite)\b/g,"|").split(" "),ts=new Set();
+  for(let i=0;i<ws.length;i++)for(let n=1;n<4;n++){const t=acharTurno(ws.slice(i,i+n).join(" "),ctx.turnos,true)||acharTurno(ws.slice(i,i+n).join(" "),ctx.turnos,false,true);if(t)ts.add(t.id)}
+  if(ts.size===1)p.turno=[...ts][0];
+  return p;
+}
+const DATA=/(?<![\d/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?(?![\d/])/g;
+/* "05/01" perto do mês de referência; {erro} se a data não existe */
+function lerData(m,ref){
+  const d=+m[1],me=+m[2]-1;let a=m[3]?+m[3]+(m[3].length===2?2000:0):ref[0];
+  if(!m[3]){const dif=me-ref[1];if(dif>6)a--;else if(dif<-6)a++}
+  if(me<0||me>11||d<1||d>new Date(a,me+1,0).getDate())return{erro:"A data "+m[0]+" não existe."};
+  if(Math.abs(a-ref[0])>1)return{erro:"O ano de "+m[0]+" parece errado."};
+  return{mes:chaveMes(a,me),d,sem:new Date(a,me,d).getDay(),anoEscrito:!!m[3],txt:m[0]};
+}
+/* Lê mensagens coladas do WhatsApp. ctx={turnos,ano,mes,conhecidos}: turnos da escala, mês aberto (para deduzir o ano de "05/01") e nomes já na escala.
+   Devolve, na ordem, {orig,nome,mes:"AAAA-MM",d,turno,anoEscrito} ou {orig,erro,pista:{nome,mes,d,turno}}.
+   Só sai como pedido o que é inequívoco; o resto vira erro com pistas para a pessoa completar. */
+function interpretarPedidos(texto,ctx){
+  const conhecidos=new Map((ctx.conhecidos||[]).map(n=>[chave(n),n])),regs=[],sujos=new Set();   // sujos: blocos, ou nomes, que falam em sair
+  let B,exato=false,base=null,quem="",conta=0;
+  // bloco: uma pessoa e as linhas dela. seq guarda D (data sem turno), T (turno sozinho), C (completa) e X (com erro)
+  const bloco=(nome=null,duvida="")=>B={nome,duvida,seq:"",grupo:quem||"b"+conta++};
+  const mensagem=de=>{quem=de;exato=false;base=null;bloco()};
+  const erro=(orig,txt,pista,tipo="E")=>regs.push({b:B,tipo,orig,erro:txt,pista:pista||pistas(orig.replace(/[*~`]/g,""),ctx,conhecidos,B.nome)});
+  mensagem("");
+  /* linha com data: devolve "" se entendeu ou o motivo */
+  function linhaComData(orig,l,ms){
+    let pre=l.slice(0,ms[0].index).trim(),semPre,turnoPre=null;
+    let rotulo=/^(nome completo|nome|dias?|datas?)\s*:\s*/i.exec(pre);if(rotulo)pre=pre.slice(rotulo[0].length);
+    let ps=pre.replace(/[\s,:;–-]+$/,"").split(/\s+/).filter(Boolean);
+    for(let u;(u=ps.at(-1));ps.pop()){
+      const c=chave(u).replace(/[(),:]/g,""),s=semanaDe(u);
+      if(s!==undefined)semPre=s;
+      else if(c==="dias"){                    // "dias" pode ser sobrenome: Maria Dias 05/01
+        if(ps.length>1&&(ms.length===1||u[0]!=="d"))break;
+        if(ps.length>1&&ps[0][0]===ps[0][0].toLowerCase()){bloco();return"“dias” é sobrenome? Confira."}
+      }else if(!/^(dia|no|nos|em|para|pra|-|–)$/.test(c))break;
+    }
+    pre=ps.join(" ").replace(/[\s,:;–-]+$/,"");
+    if(pre){
+      const nivel=s=>nivelNome(s,conhecidos);
+      turnoPre=acharTurno(pre,ctx.turnos,true)||(nivel(pre)?null:acharTurno(pre,ctx.turnos,exato,true));
+      if(!turnoPre){
+        ps=pre.split(" ");let n=pre;
+        for(let i=2;i<ps.length;i++){const t=acharTurno(ps.slice(i).join(" "),ctx.turnos,false,true);if(t&&nivel(ps.slice(0,i).join(" "))){turnoPre=t;n=ps.slice(0,i).join(" ");break}}
+        const v=nivel(n);
+        if(!v){bloco();return ps.length<2?"Falta o nome completo.":"Não deu para separar o nome."}
+        if(!B.nome||chave(n)!==chave(B.nome))bloco(n,v===1?"Confira o nome.":"");
+      }
+    }
+    // junta datas vizinhas com o turno escrito depois delas; antes, tenta o resto todo como um turno só ("Plantão 24/12", "Equipe e")
+    const grupos=[];let dias=[];
+    const confere=(m,sem)=>{const x=lerData(m,base||[ctx.ano,ctx.mes]);return x.erro||(sem!==undefined&&x.sem!==sem?m[0]+" é "+SEM[x.sem].toLowerCase()+", não "+SEM[sem].toLowerCase()+".":"")};
+    const unico=lerTurnos(l.slice(ms[0].index+ms[0][0].length),ctx.turnos,exato);
+    if(unico?.turnos.length){const e=confere(ms[0],unico.sem);if(e)return e;grupos.push([[ms[0]],unico])}
+    else for(let i=0;i<ms.length;i++){
+      const m=ms[i],cru=l.slice(m.index+m[0].length,ms[i+1]?.index??l.length).trim(),txt=cru.replace(/(\s+e|[\s,;&:–-]+)$/,"").replace(/^[\s:–-]+/,"");
+      if(ms[i+1]&&/^([-–]|a|até|ate|ao)$/i.test(cru))return"É um período: inclua um dia por vez.";
+      const r=txt&&!/^(e|[,;&])$/.test(txt)?lerTurnos(txt,ctx.turnos,exato):{turnos:[]};
+      if(!r)return"O turno “"+txt+"” não existe ou serve para mais de um.";
+      const e=confere(m,r.sem);if(e)return e;
+      dias.push(m);if(r.turnos.length){grupos.push([dias,r]);dias=[]}
+    }
+    if(turnoPre&&grupos.length)return"Há turno antes e depois da data.";
+    if(dias.length&&grupos.length)return"Falta o turno de "+dias.map(m=>m[0]).join(", ")+".";
+    if(dias.length)grupos.push([dias,{turnos:[turnoPre]}]);
+    if(semPre!==undefined&&ms.length===1){const e=confere(ms[0],semPre);if(e)return e}
+    const pares=[];
+    for(const [ds,r] of grupos)for(const m of ds){
+      const x=lerData(m,base||[ctx.ano,ctx.mes]);if(x.erro)return x.erro;
+      for(const t of r.turnos)pares.push({mes:x.mes,d:x.d,anoEscrito:x.anoEscrito||!!base?.ano,turno:t?.id||null});
+    }
+    const tipo=pares.every(p=>p.turno)?"C":"D";
+    regs.push({b:B,tipo,orig,pares});B.seq+=tipo;return"";
+  }
+  for(const bruta of texto.normalize("NFC").replace(/[\u200b\u200c\u200e\u200f\u202a-\u202e\u2060\ufeff]/g,"").replace(/[\u00a0\u202f]/g," ").split(/\r?\n/)){
+    let l=bruta;
+    // cabeçalho de mensagem: [10:21, 05/01/2027] Fulano: ...  ou  05/01/2027 10:21 - Fulano: ...
+    const cab=/^\s*\[[^\]]*\d{1,2}:\d{2}[^\]]*\]\s*(?:([^:]*):)?(.*)$/.exec(l)||/^\s*\d{1,2}\/\d{1,2}\/\d{2,4},? \d{1,2}:\d{2}(?::\d{2})?(?: ?[ap]m)? - (?:([^:]*):|.*$)(.*)$/i.exec(l);
+    if(cab){mensagem("q "+(cab[1]||conta++));l=cab[2]}
+    const orig=l.trim();
+    l=semEmoji(orig.replace(/[*~`]/g,"")).replace(/^[\s_>•-]+|[\s_]+$/g,"").replace(/^\d{1,2}[.)]\s+/,"");
+    let c=chave(l);if(!c)continue;
+    if(/^pedido de escala\b/.test(c)){mensagem(quem);B.app=true;exato=c.includes(":");continue}
+    // o próprio texto de vagas livres, quando volta junto com as respostas
+    if(/vagas livres em /.test(c)){mensagem(quem);continue}
+    if(/^para pedir,|^exemplo: fulano de tal\b/.test(c)||/^\d\d\/\d\d [a-z]+: .*\(\d+\)$/.test(c))continue;
+    if(/^<?(midia|imagem|audio|video|figurinha) (oculta|omitid)|^mensagem apagada|^esta mensagem foi|^essa mensagem foi/.test(c))continue;
+    if(c.startsWith("exemplo:")){l=l.replace(/^[^:]*:\s*/,"");c=chave(l)}
+    // fala em sair ou trocar: a linha e o que a mesma pessoa pediu viram "não entendi"
+    if(SAIDA.test(c)&&!(B.app&&/^(nome\s*:|\d)/.test(c))){
+      const p=pistas(l,ctx,conhecidos,null);if(p.nome)sujos.add(chave(p.nome));
+      if(p.nome&&!quem)bloco();else sujos.add(B.grupo);
+      erro(orig,"Parece pedido para sair, faltar ou trocar. Faça direto na escala.",{});regs.at(-1).saida=true;B.nome=null;B.seq+="X";continue;
+    }
+    const rot=/^([\p{L} ]{2,24}?)\s*:\s*(.*)$/u.exec(l),qual=rot?chave(rot[1]):"",valor=rot?rot[2].trim():l;
+    const conhecido=/^(nome completo|nome|turno|mes|dias?|datas?)$/.test(qual);
+    if(/^nome/.test(qual)&&!valor.match(DATA)){
+      const v=nivelNome(valor,conhecidos),dois=/\S+\s+\S+\s+e\s+\S+\s+\S+/i.test(valor);
+      // no pedido feito pelo app o nome foi escrito no campo do nome: vale como está, a não ser que pareça ter duas pessoas
+      if(B.app&&valor.split(/\s+/).length>1){const app=true;bloco(valor.slice(0,80),dois?"Parece ter duas pessoas.":"");B.app=app}
+      else{bloco(v?valor:null,v===1?"Confira o nome.":"");if(!v){erro(orig,valor.split(/\s+/).length<2?"Falta o sobrenome.":"Não parece nome de pessoa.",{});continue}}
+      regs.push({b:B,tipo:"N",orig});continue;
+    }
+    const ms=[...l.matchAll(DATA)];
+    if(ms.length){const e=linhaComData(orig,l,ms);if(e){erro(orig,e);B.seq+="X"}continue}
+    const me=/^([a-z]+)(?: de |\/| )?(20\d\d)?$/.exec(chave(valor)),im=me?MESES.findIndex(x=>chave(x)===me[1]):-1;
+    if(im>=0&&(!rot||qual==="mes")){const dif=im-ctx.mes;base=[me[2]?+me[2]:ctx.ano+(dif>6?-1:dif<-6?1:0),im];base.ano=!!me[2]&&!B.app;continue}
+    if(!rot&&(c.includes(" ")&&c.split(/[\s,.!]+/).filter(Boolean).every(p=>SAUDACAO.has(p))&&!acharTurno(l,ctx.turnos,true)||/^(oi|ola|ok|valeu|obrigad[oa])[\s!.]*$/.test(c)))continue;
+    const n=l.replace(/[\s,:;.–-]+$/,""),v=rot&&valor?0:nivelNome(n,conhecidos);
+    const t=!rot||qual==="turno"?lerTurnos(valor,ctx.turnos,exato):null;
+    if(t?.turnos.length===1&&(!v||acharTurno(valor,ctx.turnos,true))){regs.push({b:B,tipo:"T",orig,turno:t.turnos[0].id});B.seq+="T";continue}
+    if(v){
+      if(B.nome&&!B.seq){B.duvida="Há dois nomes seguidos: confira de quem é.";erro(orig,B.duvida,{});B.nome=null;continue}
+      bloco(n,v===1?"Confira o nome.":"");regs.push({b:B,tipo:"N",orig});continue;
+    }
+    // texto que não é nome, dia nem turno: o que vier depois não pode ir calado para a pessoa de cima
+    const um=n.split(" ").length<2&&/^\p{L}+$/u.test(n);
+    if(!B.nome||B.seq||(rot&&valor&&!conhecido))bloco();
+    erro(orig,um?"Falta o nome completo.":/\bdias?:? \d/.test(c)?"Falta o mês: o certo é como 05/01.":"Não deu para separar nome, dia e turno.",um?{nome:NAO_NOME.has(chave(n))?undefined:n}:undefined);
+    if(um)B.sugere=regs.at(-1).pista.nome;else if(conhecido||regs.at(-1).pista.d)B.seq+="X";
+    B.duvida="Confira de quem é: há um texto não entendido logo antes.";
+  }
+  // agora que cada bloco está inteiro, decide de que data é cada turno escrito sozinho
+  const itens=[];
+  for(const b of new Set(regs.map(r=>r.b))){
+    if(!b.seq.includes("T"))continue;
+    b.modo=/^(TD+)+$/.test(b.seq)?"antes":/^(DT)+$/.test(b.seq)?"depois":"";
+    if(!b.modo&&/[DCX]/.test(b.seq))b.duvida=b.duvida||"Não dá para saber de que dia é cada turno.";
+  }
+  regs.forEach((r,i)=>{
+    const {b,tipo,orig}=r;
+    if(tipo==="E")return itens.push({orig,erro:r.erro,pista:r.pista,saida:!!r.saida});
+    if(tipo==="N"){if(!b.seq&&!regs.some(x=>x.b===b&&x.tipo==="E"))itens.push({orig,erro:"Falta o dia e o turno.",pista:{nome:b.nome}});return}
+    if(tipo==="T"){if(!/[DCX]/.test(b.seq))itens.push({orig,erro:"Falta o dia.",pista:{nome:b.nome,turno:r.turno}});return}
+    let doBloco=null,suja;
+    if(b.modo){const l=b.modo==="antes"?regs.slice(0,i).reverse():regs.slice(i+1);doBloco=l.find(x=>x.b===b&&x.tipo==="T").turno}
+    for(const p of r.pares){
+      const turno=p.turno||doBloco||(ctx.turnos.length===1?ctx.turnos[0].id:null),e=(suja=sujos.has(b.grupo)||(b.nome&&sujos.has(chave(b.nome))))?"A mesma pessoa fala em sair, faltar ou trocar. Confira.":!b.nome?"Falta o nome completo.":b.duvida||(turno?"":"Falta o turno.");
+      const nome=b.nome&&arrumarNome(b.nome);
+      itens.push(e?{orig,erro:e,pista:{nome:nome||b.sugere,mes:p.mes,d:p.d,turno},saida:!!suja}:{orig,nome,mes:p.mes,d:p.d,turno,anoEscrito:p.anoEscrito});
+    }
+  });
+  return itens;
+}
+/* nome da lista quase igual a este: uma ou duas letras de diferença, ou mesmo primeiro e último nome */
+function parecido(nome,lista){
+  const a=chave(nome),pa=a.split(" ");
+  const dist=(a,b)=>{let v=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const n=[i];for(let j=1;j<=b.length;j++)n[j]=Math.min(v[j]+1,n[j-1]+1,v[j-1]+(a[i-1]!==b[j-1]));v=n}return v[b.length]};
+  let melhor=null,md=99;
+  for(const n of lista){
+    const b=chave(n),pb=b.split(" ");if(a===b)return null;
+    let d=Math.abs(a.length-b.length)>2?99:dist(a,b);
+    if(d>(Math.min(a.length,b.length)<10?1:2))d=pa.length!==pb.length&&pa[0]===pb[0]&&pa.at(-1)===pb.at(-1)?3:99;
+    if(d<md){md=d;melhor=n}
+  }
+  return melhor;
+}
+/* simula os pedidos em ordem sobre os meses lidos: {"AAAA-MM":{regs,fechado,semEscala}}. aberto="AAAA-MM", hoje="AAAA-MM-DD" */
+function conferirItens(itens,meses,conf,aberto,hoje){
+  const M={};for(const m in meses)M[m]={...meses[m].regs};
+  return itens.map(it=>{
+    if(it.erro)return{...it,estado:"nao",motivo:it.erro};
+    const R=M[it.mes],t=conf.turnos.find(x=>x.id===it.turno),[a,m]=it.mes.split("-").map(Number),s=new Date(a,m-1,it.d).getDay(),passado=it.mes+"-"+p2(it.d)<hoje;
+    if(!t)return{...it,estado:"nao",erro:"O turno saiu da configuração.",motivo:"O turno saiu da configuração."};
+    it={...it,turnoNome:t.nome,sem:s,motivo:"",livres:null};
+    if(meses[it.mes].fechado)return{...it,estado:"fechado"};
+    if(!conf.dias.includes(s))return{...it,estado:"fora",motivo:SEM[s]+" não está nesta escala."};
+    if(meses[it.mes].semEscala?.[p2(it.d)])return{...it,estado:"fora",motivo:"Não haverá escala neste dia."};
+    const ks=chavesDe(R,it.d,t);
+    if(ks.some(k=>R[k]&&chave(R[k].nome)===chave(it.nome)))return{...it,estado:"ja"};
+    const livres=ks.filter(k=>!R[k]);if(!livres.length)return{...it,estado:"cheia"};
+    const outro=it.mes!==aberto?"É de outro mês: "+MESES[m-1].toLowerCase()+" de "+a+".":"";
+    it.motivo=passado?"Este dia já passou.":outro;it.pergunta=passado||(it.anoEscrito&&!!outro);
+    if(it.pergunta&&!it.aceito)return{...it,estado:"confira"};
+    R[livres[0]]={nome:it.nome};return{...it,estado:"entra",livres};
+  });
+}
+
+/* ---------- receber pedidos ---------- */
+const ESTADO={entra:"entra",confira:"confira",cheia:"vaga cheia",ja:"já está no turno",nao:"não entendi",fechado:"mês fechado",fora:"sem escala",entrou:"entrou",falhou:"não salvo",reservada:"vaga em uso",ajustado:"ajustado"};
+const GRUPOS=[["Precisam de você","nao confira"],["Entram","entra"],["Entraram","entrou"],["Não entram","cheia ja fechado fora falhou reservada"],["Ajustados por você","ajustado"]];
+let previa=[],mesesLidos={},ultimoLote=null;
+const dataHoje=()=>chaveMes(hoje.getFullYear(),hoje.getMonth())+"-"+p2(hoje.getDate());
+const nomesConhecidos=()=>{const m=new Map();for(const n of [...Object.values(regs),...Object.values(mesesLidos).flatMap(x=>Object.values(x.regs))].map(r=>r.nome).concat(nomesAntes.get(chaveMes())||[]))if(!m.has(chave(n)))m.set(chave(n),n);return[...m.values()]};
+async function lerMeses(itens){
+  const out={},t=setTimeout(()=>$("recErro").textContent="Sem resposta há 10 segundos. Verifique a conexão.",10000);
+  try{
+    for(const m of new Set(itens.filter(i=>!i.erro).map(i=>i.mes))){
+      const [q,d]=await Promise.all([colecao(m).limit(1000).get(),db.doc("meses/"+m).get()]),R={},x=d.exists?d.data():{};
+      for(const v of q.docs){const r=v.data();if(typeof r?.nome==="string"&&r.nome)R[v.id]=r}
+      out[m]={regs:R,fechado:!!x.fechado,semEscala:x.semEscala};
+    }
+    return out;
+  }finally{clearTimeout(t);$("recErro").textContent=""}
+}
+/* lê os meses de novo e refaz a prévia a partir dos itens (o que veio do texto e o que foi ajustado à mão) */
+async function refazerPrevia(itens,foco){
+  mesesLidos=await lerMeses(itens);
+  previa=conferirItens(itens,mesesLidos,cfg,chaveMes(),dataHoje()).map(i=>i.feito?{...i,estado:"ajustado"}:i);
+  mostrarPrevia();if(foco)$("itens").querySelector(foco)?.focus();
+}
+const descrever=i=>i.nome+", "+SEM[i.sem].toLowerCase()+" "+diaMes(i.mes,i.d)+"/"+i.mes.slice(0,4)+", "+i.turnoNome;
+function mostrarPrevia(resumo){
+  const n=e=>previa.filter(i=>i.estado===e).length,conhecidos=nomesConhecidos(),jaSei=new Set(conhecidos.map(chave)),avisados=new Set();
+  $("recResumo").textContent=resumo||["entra","confira","nao","ja","cheia","fechado","fora"].filter(e=>n(e)).map(e=>e==="entra"?plural(n(e),"nome entra","nomes entram"):n(e)+" "+(e==="ja"?"já no turno":e==="confira"?"para conferir":ESTADO[e])).join(", ")+".";
+  $("itens").replaceChildren(...GRUPOS.flatMap(([titulo,quais])=>{
+    const l=previa.map((i,n)=>[i,n]).filter(([i])=>quais.split(" ").includes(i.estado));if(!l.length)return[];
+    const ul=el("ul");ul.append(...l.map(([i,n])=>linhaPrevia(i,n,conhecidos,jaSei,avisados)));return[el("h3",null,titulo+" ("+l.length+")"),ul];
+  }));
+  $("previa").hidden=false;$("aplicar").hidden=!n("entra");$("aplicar").textContent="Aplicar "+plural(n("entra"),"nome","nomes");
+}
+function linhaPrevia(i,n,conhecidos,jaSei,avisados){
+  const li=el("li",/^(entra|entrou)$/.test(i.estado)?"sim":/^(ja|ajustado)$/.test(i.estado)?"":"nao");
+  li.append(el("b",null,ESTADO[i.estado]),el("span",null,i.nome?descrever(i):i.orig));
+  if(i.motivo&&i.estado!=="ajustado")li.append(el("small",i.nome&&i.motivo?"forte":"",i.motivo));
+  if(i.pergunta&&/^(entra|confira)$/.test(i.estado)){
+    const l=el("label","chk"),c=el("input");c.type="checkbox";c.checked=!!i.aceito;c.dataset.n=n;l.append(c,"Pôr mesmo assim");
+    c.onchange=()=>mudarPrevia(x=>x[n]={...x[n],aceito:c.checked},'input[data-n="'+n+'"]');li.append(l);
+  }
+  if(/^(entra|confira)$/.test(i.estado)&&!jaSei.has(chave(i.nome))&&!avisados.has(chave(i.nome))){
+    avisados.add(chave(i.nome));const p=parecido(i.nome,conhecidos);
+    if(p){
+      const b=el("button",null,"Usar "+p);b.type="button";b.onclick=()=>mudarPrevia(x=>x.forEach((y,k)=>{if(y.nome&&chave(y.nome)===chave(i.nome))x[k]={...y,nome:p}}),"button");
+      li.append(el("small","forte","Quase igual a "+p+", que já está na escala. É a mesma pessoa?"),b);
+    }else li.append(el("small",null,"Nome novo na escala, confira."));
+  }
+  if(i.estado==="nao"&&/(^|\s)eu\s+e\s|\se\s+(a|o)?\s*\p{Lu}/u.test(i.orig||""))li.append(el("small","forte","Pode haver mais de uma pessoa nesta mensagem. Inclua uma por vez."));
+  if(i.estado==="nao"||i.estado==="ajustado")li.append(formAjuste(i,n));
+  return li;
+}
+const mudarPrevia=async(f,foco)=>{const x=[...previa];f(x);$("previa").inert=true;try{await refazerPrevia(x,foco)}catch(e){$("recErro").textContent=motivo(e)}$("previa").inert=false};
+/* linha não entendida: a pessoa completa nome, dia e turno ali mesmo; o que já foi entendido vem preenchido */
+function formAjuste(i,n){
+  const p=i.pista||{},a=i.aj||=[p.nome||"",p.d?diaMes(p.mes,p.d)+(p.mes.slice(0,4)==lerData([0,p.d,p.mes.slice(5)],[ano,mes]).mes.slice(0,4)?"":"/"+p.mes.slice(0,4)):"",p.turno||""],d=el("details","ajuste"),f=el("form"),e=el("p","erro");
+  d.open=i.estado==="nao"&&!i.saida&&a.some(Boolean);d.append(el("summary",null,i.estado==="ajustado"?"Pôr outro dia":i.saida?"Pôr na escala mesmo assim":"Completar"));f.noValidate=true;
+  const campo=(rot,c,k)=>{const l=el("label","campo",rot);c.value=a[k];c.oninput=()=>{a[k]=c.value;e.textContent="";c.removeAttribute("aria-invalid")};l.append(c);return l};
+  const nome=el("input"),dia=el("input"),tu=el("select");nome.maxLength=80;nome.autocomplete="off";nome.spellcheck=false;nome.setAttribute("list","conhecidos");dia.maxLength=80;dia.autocomplete="off";dia.placeholder="05/01, 06/01";   // texto, porque o campo de data do navegador pode mostrar mês antes do dia
+  tu.append(...[{id:"",nome:"Escolha…"},...cfg.turnos].map(t=>{const o=el("option",null,t.nome);o.value=t.id;return o}));e.setAttribute("role","alert");
+  const b=el("button","pri","Incluir"),dois=el("div","dois");dois.append(campo("Dia ou dias",dia,1),campo("Turno",tu,2));
+  f.append(campo("Nome completo",nome,0),dois);if(p.semMes)f.append(el("small",null,"O mês não foi escrito: usei o mês aberto."));f.append(e,b);
+  f.onsubmit=ev=>{
+    ev.preventDefault();const falha=(t,c)=>{e.textContent=t;c.setAttribute("aria-invalid","true");c.focus()},quem=arrumarNome(nome.value);
+    if(quem.split(" ").length<2)return falha("Escreva nome e sobrenome.",nome);
+    const xs=dia.value.trim().split(/\s*[,;]\s*|\s+e\s+/).map(v=>{        // "05/01, 06/01" ou "5 e 6", no mês aberto
+      if(/^\d{1,2}$/.test(v))return lerData([v,v,p2(mes+1)],[ano,mes]);
+      const m=[...v.matchAll(DATA)];return m.length===1&&m[0][0]===v?lerData(m[0],[ano,mes]):{erro:"Escreva o dia e o mês, como 05/01. Para mais de um, separe com vírgula."};
+    }),ruim=xs.find(x=>x.erro);
+    if(ruim)return falha(ruim.erro,dia);
+    if(!tu.value)return falha("Escolha o turno.",tu);
+    mudarPrevia(l=>l.splice(n,1,...xs.map(x=>({orig:i.orig,nome:quem,mes:x.mes,d:x.d,turno:tu.value,anoEscrito:x.anoEscrito})),{...i,feito:true,aj:[nome.value,"",tu.value]}),".ajuste summary");
+  };
+  d.append(f);return d;
+}
+function limparPrevia(){$("previa").hidden=$("aplicar").hidden=true;$("recErro").textContent="";previa=[]}
+async function conferirColado(){
+  limparPrevia();const txt=$("colado").value;
+  if(!txt.trim())return $("recErro").textContent="Cole as mensagens primeiro.";
+  if(!pronto)return $("recErro").textContent="Aguarde a escala carregar.";
+  $("conferir").disabled=true;
+  try{
+    const itens=interpretarPedidos(txt,{turnos:cfg.turnos,ano,mes,conhecidos:nomesConhecidos()});
+    if(!itens.length)$("recErro").textContent="Não achei nenhum pedido neste texto.";
+    else{await refazerPrevia(itens);if(txt!==$("colado").value)limparPrevia()}
+  }catch(e){$("recErro").textContent="Não foi possível conferir. "+motivo(e)}
+  $("conferir").disabled=false;
+}
+let loteNovo=false;
+async function aplicarColado(){
+  const b=$("aplicar");b.disabled=$("conferir").disabled=$("previa").inert=$("colado").readOnly=true;b.textContent="Aplicando…";$("recErro").textContent="";
+  const aprovado=previa.map(i=>i.estado==="entra"),lote=[];let parou="";
+  try{
+    mesesLidos=await lerMeses(previa);        // a escala pode ter mudado depois da prévia: confere de novo, mas só o que ela mostrou como "entra"
+    const agora=conferirItens(previa.filter((_,n)=>aprovado[n]),mesesLidos,cfg,chaveMes(),dataHoje());
+    previa=previa.map((i,n)=>aprovado[n]?agora.shift():i);
+    for(const it of previa){
+      if(it.estado!=="entra")continue;
+      if(parou){it.estado="falhou";continue}
+      try{
+        const {r,k}=await entrar(it.mes,it.livres,it.nome);
+        if(r==="ok"){it.estado="entrou";lote.push([it.mes,k,it.nome])}else it.estado=r==="mesma"?"ja":r==="reservada"?"reservada":"cheia";
+      }catch(e){parou=motivo(e);it.estado="falhou"}
+    }
+    const nao=aprovado.filter(Boolean).length-lote.length,resumo=(lote.length===1?"1 nome entrou.":lote.length+" nomes entraram.")+(nao?" "+(nao===1?"1 não entrou":nao+" não entraram")+": o motivo está na lista.":"");
+    if(lote.length){ultimoLote=lote;loteNovo=true}
+    mostrarPrevia(resumo);mostrarLote();$("recResumo").scrollIntoView({block:"nearest"});
+    if(parou)$("recErro").textContent="Parou no meio. "+parou+" O texto continua aqui: toque em Conferir e aplique de novo, sem repetir quem já entrou.";
+    if(!$("dlgRec").open)toast("Pedidos: "+resumo,{erro:!!parou,desfazer:lote.length?desfazerLote:null});
+  }catch(e){$("recErro").textContent="Nada foi aplicado. "+motivo(e);mostrarPrevia()}
+  b.disabled=$("conferir").disabled=$("previa").inert=$("colado").readOnly=false;
+}
+function mostrarLote(){$("desfazerLote").hidden=!ultimoLote;if(ultimoLote)$("desfazerLote").textContent="Desfazer "+(ultimoLote.length===1?"o nome que entrou":"os "+ultimoLote.length+" que entraram")}
+/* tira só o que o lote pôs e que continua com o mesmo nome */
+async function desfazerLote(){
+  const lote=ultimoLote;if(!lote)return;
+  $("desfazerLote").disabled=$("aplicar").disabled=true;let n=0,mudou=0,erro="";
+  for(const [m,k,nome] of lote){if(erro)break;try{await tirar(m,k,nome)==="ok"?n++:mudou++}catch(e){erro=motivo(e)}}
+  if(!erro)ultimoLote=null;
+  const txt=plural(n,"nome saiu","nomes saíram")+" da escala."+(mudou?" "+plural(mudou,"ficou porque a vaga mudou","ficaram porque a vaga mudou")+".":"")+(erro?" Parou no meio. "+erro:"");
+  $("desfazerLote").disabled=$("aplicar").disabled=false;limparPrevia();mostrarLote();
+  if($("dlgRec").open){$("recErro").textContent=erro?txt:"";$("recFeito").textContent=erro?"":txt}else toast(txt,{erro:!!erro});
+}
+$("abrirRec").onclick=()=>{$("dlgFerr").close();limparPrevia();$("recFeito").textContent="";mostrarLote();$("dlgRec").showModal();$("colado").focus()};
+$("colado").oninput=()=>{limparPrevia();$("recFeito").textContent=""};
+$("colado").onpaste=()=>setTimeout(conferirColado);
+$("conferir").onclick=()=>{$("recFeito").textContent="";conferirColado()};$("aplicar").onclick=aplicarColado;$("desfazerLote").onclick=desfazerLote;
+$("limparRec").onclick=()=>{$("colado").value="";limparPrevia();$("colado").focus()};
+
+/* ---------- observação e fechamento: documento do mês, separado dos nomes ---------- */
+async function salvarMes(m,muda){
+  const ref=db.doc("meses/"+m),s=await ref.get(),x=s.exists?s.data():{},novo=muda(x);
+  await(s.exists?ref.update(novo):ref.set(novo));
+}
+$("abrirObs").onclick=()=>{
+  const n=new Date(ano,mes+1,0).getDate(),dia=Math.min(ehMesAtual()?hoje.getDate():1,n);
+  $("obsDia").replaceChildren(...Array.from({length:n},(_,i)=>{const o=el("option",null,diaMes(chaveMes(),i+1)+" "+SEM[new Date(ano,mes,i+1).getDay()].toLowerCase()+(semEscala(i+1)?" (sem escala)":obsDe(i+1)?" (tem recado)":""));o.value=i+1;return o}));
+  $("obsDia").value=dia;$("obsDia").onchange();$("obsErro").textContent="";$("obsSalvar").disabled=false;$("dlgFerr").close();$("dlgObs").showModal();
+};
+$("obsDia").onchange=()=>{
+  const d=+$("obsDia").value,n=Object.keys(regs).filter(k=>k.startsWith(p2(d)+"_")).length;
+  $("obsTexto").value=obsDe(d);$("obsSem").checked=semEscala(d);$("obsNomes").hidden=!n;$("obsNomes").textContent=plural(n,"nome já está","nomes já estão")+" neste dia. Mesmo sem escala, continua"+(n===1?"":"m")+" à vista até você tirar.";
+};
+$("fObs").onsubmit=async e=>{
+  e.preventDefault();const m=chaveMes(),d=+$("obsDia").value,t=$("obsTexto").value.trim().slice(0,80),sem=$("obsSem").checked;
+  $("obsSalvar").disabled=true;$("obsErro").textContent="";
+  try{await esperar(salvarMes(m,x=>({obs:{...x.obs,[p2(d)]:t},semEscala:{...x.semEscala,[p2(d)]:sem}})),"observação do dia "+diaMes(m,d));$("dlgObs").close();toast("Dia "+diaMes(m,d)+": "+(sem?"sem escala":t?"recado salvo":"sem recado")+".")}
+  catch(x){$("obsErro").textContent="Não foi salvo. "+motivo(x)}
+  $("obsSalvar").disabled=false;
+};
+$("abrirFerr").onclick=()=>{
+  if(!pronto)return toast("Aguarde a escala carregar.");
+  const n=MESES[mes].toLowerCase()+" de "+ano,b=$("fecharMes");
+  b.replaceChildren(mesDoc.fechado?"Reabrir "+n:"Fechar "+n,el("span",null,mesDoc.fechado?"Volta a aceitar nomes e pedidos.":"A página para de aceitar nomes e pedidos neste mês. Você ainda corrige e pode reabrir."));
+  $("confFechar").hidden=true;b.hidden=false;$("dlgFerr").showModal();
+};
+$("fecharMes").onclick=()=>{
+  if(mesDoc.fechado)return mudarFechado();
+  $("confTxt").textContent="Fechar "+MESES[mes].toLowerCase()+" de "+ano+"? Ninguém mais põe nome nem manda pedido até você reabrir.";
+  $("fecharMes").hidden=true;$("confFechar").hidden=false;$("simFechar").focus();
+};
+$("naoFechar").onclick=()=>{$("confFechar").hidden=true;$("fecharMes").hidden=false;$("fecharMes").focus()};
+$("simFechar").onclick=()=>mudarFechado();
+async function mudarFechado(){
+  const m=chaveMes(),fechar=!mesDoc.fechado,n=MESES[mes]+" "+ano;$("dlgFerr").close();
+  try{await esperar(salvarMes(m,()=>({fechado:fechar})),(fechar?"fechar ":"reabrir ")+n);toast(n+(fechar?" fechado.":" aberto de novo."))}
+  catch(e){toast(n+" não mudou. "+motivo(e),{erro:true})}
+}
+
+/* ---------- dados ---------- */
+/* liga a página ao banco; serve também para o botão Tentar de novo */
+async function conectar(){
+  const vez=++vezConectar;carga="";clearTimeout(timer);timer=setTimeout(()=>{if(!pronto&&!fora&&!carga){carga="demora";desenhar()}},10000);desenhar();
+  try{
+    if(!db&&local)db=bancoLocal();
+    else if(nuvem){
+      const b=db||await bancoFirebase(window.ESCALA_FIREBASE),pode=await podeEditar(b);
+      if(vez!==vezConectar)return;            // a conta mudou enquanto conferia
+      db=b;grava=pode;if(!grava)lembrarMarcas();
+    }else if(!db){
+      window.claude.use("downloads").then(x=>{downloads=x;$("baixar").hidden=!x},()=>{});
+      const [banco,u]=await Promise.all([window.claude.use("db"),window.claude.use("user").catch(()=>null)]);
+      if(!banco)return semBanco();
+      const sabe=u?await Promise.race([u.can("data.write").catch(()=>null),new Promise(r=>setTimeout(r,4000))]):null;
+      grava=typeof sabe==="boolean"?sabe:null;db=banco;if(!grava)lembrarMarcas();
+    }
+    avisoBase();
+    unsubCfg?.();leuCfg=false;
+    unsubCfg=db.doc("config/geral").onSnapshot(s=>{
+      cfgBruta=s.exists?s.data():{};cfg=limpar(cfgBruta);
+      if(!s.metadata.fromCache)leuCfg=true;
+      chegou();
+    },falhouCarga);
+    assinar();
+  }catch(e){if(vez===vezConectar)falhouCarga(e)}
+}
+function falhouCarga(e){clearTimeout(timer);carga=nuvem&&semPermissao(e)?(conta?"negado":"login"):"erro";pronto=false;avisoBase();desenhar()}
+function semBanco(){clearTimeout(timer);fora=true;lembrarMarcas();document.body.classList.add("semconta");$("foraCx").hidden=false;$("legenda").textContent="Toque nos dias que você quer pedir";avisoBase();medir();desenhar()}
+/* só desenha a escala quando configuração, nomes e dados do mês chegaram: antes disso não há vaga livre nem zero para mostrar */
+function chegou(){
+  if(!pronto&&leuCfg&&leuRegs&&leuMes){pronto=true;carga="";clearTimeout(timer);calcularFiltro()}
+  avisoBase();
+  if(pronto){conferirMarcas();desenhar();if(irDepois){irDepois=0;irHoje()}}else desenhar();
+}
+function assinar(){
+  unsub.forEach(f=>f());unsub=[];regs={};mesDoc={};pronto=leuRegs=leuMes=false;diasFiltro=null;verPassados=false;aviso("limite","");avisoBase();
+  if(!db){desenhar();return}
+  const m=chaveMes();
+  if(carga==="demora")carga="";
+  clearTimeout(timer);timer=setTimeout(()=>{if(!pronto){carga="demora";desenhar()}},10000);
+  desenhar();
+  unsub.push(colecao(m).limit(1000).onSnapshot(q=>{
+    regs={};for(const d of q.docs){const x=d.data();if(x&&typeof x.nome==="string"&&x.nome)regs[d.id]=x}
+    aviso("limite",q.docs.length>=1000?"Este mês chegou a 1.000 nomes, o máximo que a página lê. A lista pode estar incompleta e mostrar como livre uma vaga ocupada.":"",true);
+    if(!q.metadata.fromCache)leuRegs=true;
+    chegou();
+  },falhouCarga),db.doc("meses/"+m).onSnapshot(s=>{
+    mesDoc=s.exists?s.data():{};if(!s.metadata.fromCache)leuMes=true;
+    chegou();
+  },falhouCarga));
+  if(!nomesAntes.has(m)){
+    nomesAntes.set(m,[]);const a=new Date(ano,mes-1,1);
+    colecao(chaveMes(a.getFullYear(),a.getMonth())).limit(1000).get().then(q=>{nomesAntes.set(m,q.docs.map(d=>d.data()?.nome).filter(n=>typeof n==="string"&&n));if(m===chaveMes())desenhar()},()=>{});
+  }
+}
+const soFone=v=>String(v||"").replace(/\D/g,"").replace(/^0+/,"").slice(0,13);   // "061 9..." vira "619..."
+const inteiro=(v,p)=>Math.min(12,Math.max(1,parseInt(v)||p));
+function limpar(c){
+  const geral=inteiro(c.vagas,2);
+  const t=Array.isArray(c.turnos)?c.turnos.filter(x=>x&&/^[a-z0-9]+$/.test(x.id)&&x.nome).map(x=>({id:x.id,nome:String(x.nome).slice(0,40),vagas:inteiro(x.vagas,geral)})):[];
+  return{titulo:String(c.titulo||PADRAO.titulo).slice(0,60),turnos:t.length?t:PADRAO.turnos,vagas:geral,dias:Array.isArray(c.dias)?c.dias.filter(n=>n>=0&&n<7):PADRAO.dias,fone:soFone(c.fone),removidos:c.removidos&&typeof c.removidos==="object"?c.removidos:{}};
+}
+
+/* sem o Claude por perto (arquivo aberto no PC), guarda tudo neste navegador com a mesma interface do banco */
+function bancoLocal(){
+  const K="escala-dados",ouvintes=new Set(),ler=()=>{try{return JSON.parse(guardar.ler(K))||{}}catch(e){return{}}};
+  const gravarTudo=x=>{localStorage.setItem(K,JSON.stringify(x));ouvintes.forEach(f=>f())};
+  addEventListener("storage",e=>{if(e.key===K)ouvintes.forEach(f=>f())});
+  const meta={fromCache:false,hasPendingWrites:false},snap=(id,x)=>({id,exists:!!x,data:()=>x,metadata:meta});
+  const ouvir=ler1=>f=>{const g=()=>f(ler1());ouvintes.add(g);queueMicrotask(g);return()=>ouvintes.delete(g)};
+  const doc=p=>{const le=()=>snap(p.split("/").pop(),ler()[p]),por=async x=>{const t=ler();t[p]=x;gravarTudo(t)};return{get:async()=>le(),set:por,update:async x=>por({...ler()[p],...x}),delete:async()=>{const t=ler();delete t[p];gravarTudo(t)},acquire:async()=>({acquired:true}),onSnapshot:ouvir(le)}};
+  const collection=c=>{const le=()=>({docs:Object.entries(ler()).filter(([p])=>p.startsWith(c+"/")).map(([p,x])=>snap(p.slice(c.length+1),x)),metadata:meta});const q={get:async()=>le(),onSnapshot:ouvir(le),limit:()=>q,doc:id=>doc(c+"/"+id)};return q};
+  return{doc,collection};
+}
+
+/* o Firebase de quem instalou, com a mesma interface. mudar() lê e grava a vaga numa transação: de duas pessoas ao mesmo tempo, só uma fica com ela */
+const SDK="https://www.gstatic.com/firebasejs/13.5.1/firebase-";
+async function bancoFirebase(conf){
+  if(!conf.projectId||!conf.apiKey){aviso("config","O arquivo config.js está incompleto. Copie de novo o bloco firebaseConfig do seu projeto.",true);throw new Error("config")}
+  const [A,F,U]=await Promise.all(["app","firestore","auth"].map(n=>import(SDK+n+".js")));
+  const app=A.getApps()[0]||A.initializeApp(conf),fs=F.getFirestore(app),auth=U.getAuth(app);
+  const snap=s=>({id:s.id,exists:s.exists(),data:()=>s.data(),metadata:s.metadata}),lote=q=>({docs:q.docs.map(snap),metadata:q.metadata});
+  // sem includeMetadataChanges, a página não saberia quando a resposta deixa de ser a guardada e passa a ser a do servidor
+  const ouvir=(r,f)=>(ok,ruim)=>F.onSnapshot(r,{includeMetadataChanges:true},s=>ok(f(s)),ruim);
+  const doc=p=>{const r=F.doc(fs,p);return{get:async()=>snap(await F.getDocFromServer(r)),set:x=>F.setDoc(r,x),update:x=>F.updateDoc(r,x),delete:()=>F.deleteDoc(r),onSnapshot:ouvir(r,snap),
+    mudar:f=>F.runTransaction(fs,async t=>{const s=await t.get(r),[fim,novo]=f(s.exists()?s.data():null);if(novo)t.set(r,novo);else if(novo===null)t.delete(r);return fim})}};
+  const lista=(c,r)=>({get:async()=>lote(await F.getDocsFromServer(r)),onSnapshot:ouvir(r,lote),limit:n=>lista(c,F.query(r,F.limit(n))),doc:id=>doc(c+"/"+id)});
+  await auth.authStateReady();
+  if(!sessao){
+    conta=auth.currentUser;
+    sessao={entrar:()=>{const g=new U.GoogleAuthProvider();g.setCustomParameters({prompt:"select_account"});return U.signInWithPopup(auth,g)},sair:()=>U.signOut(auth)};
+    U.onAuthStateChanged(auth,u=>{if(u?.uid===conta?.uid)return;conta=u;grava=false;nomesAntes.clear();toast("");conectar()});
+  }
+  return{doc,collection:c=>lista(c,F.collection(fs,c))};
+}
+/* quem edita está em firestore.rules: só o responsável consegue ler este endereço, exista ou não o documento */
+const podeEditar=b=>conta?b.doc("acesso/responsavel").get().then(()=>true,e=>semPermissao(e)?false:null):false;
+async function entrarConta(){
+  try{await sessao.entrar()}catch(e){
+    const c=e?.code||"";if(/popup-closed|cancelled-popup/.test(c))return;
+    toast(c==="auth/popup-blocked"?"O navegador bloqueou a janela de login. Libere os pop-ups desta página e tente de novo."
+      :c==="auth/unauthorized-domain"?"Falta autorizar o endereço "+location.hostname+" no Firebase, em Authentication, Settings, Authorized domains."
+      :c==="auth/operation-not-allowed"||c==="auth/configuration-not-found"?"Falta ligar o login com Google no Firebase, em Authentication, Sign-in method."
+      :"Não foi possível fazer login. Verifique a conexão e tente de novo.",{erro:true});
+  }
+}
+$("conta").onclick=()=>conta?sessao.sair():entrarConta();
+
+/* ---------- configuração ---------- */
+function linhaTurno(t){
+  const l=el("div","tl"),i=el("input"),v=el("input"),x=el("button",null,"Excluir");
+  l.dataset.id=t.id;i.value=t.nome;i.maxLength=40;i.autocomplete="off";i.placeholder="Tarde, 14h às 22h…";i.setAttribute("aria-label","Nome do turno");
+  v.type="number";v.min=1;v.max=12;v.value=t.vagas;v.inputMode="numeric";v.setAttribute("aria-label","Vagas no turno");
+  x.type="button";x.setAttribute("aria-label","Excluir turno "+t.nome);x.onclick=()=>{resetCiente();l.remove();$("addTurno").focus()};
+  l.append(i,v,x);$("cTurnos").append(l);return i;
+}
+let ciente=false;
+/* mostra o erro junto do campo (dentro da linha do turno, ou depois de `onde`); sem lugar definido, fica acima dos botões */
+function erroCfg(t,onde,campo){
+  const e=$("cErro");e.textContent=t;if(onde)onde.className==="tl"?onde.append(e):onde.after(e);
+  if(campo){campo.setAttribute("aria-invalid","true");campo.setAttribute("aria-describedby","cErro");campo.focus()}
+}
+const resetCiente=()=>{ciente=false;$("cErro").textContent="";$("cfg").querySelector(".fim").before($("cErro"));$("cSalvar").textContent="Salvar configuração";$("cfg").querySelectorAll("[aria-invalid]").forEach(c=>{c.removeAttribute("aria-invalid");c.removeAttribute("aria-describedby")})};
+$("abrirCfg").onclick=()=>{
+  $("dlgFerr").close();
+  $("cTitulo").value=cfg.titulo;$("cFone").value=cfg.fone;resetCiente();$("cTurnos").textContent="";cfg.turnos.forEach(linhaTurno);
+  $("cDias").replaceChildren(...SEM.map((n,i)=>{const l=el("label","chk"),c=el("input");c.type="checkbox";c.value=i;c.id="dia-sem-"+i;c.checked=cfg.dias.includes(i);l.append(c,n);return l}));
+  $("cSalvar").disabled=false;$("dlg").showModal();
+};
+$("addTurno").onclick=()=>{
+  const usados=new Set([...$("cTurnos").children].map(l=>l.dataset.id));let id;
+  do id="t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);while(usados.has(id));
+  linhaTurno({id,nome:"",vagas:$("cTurnos").lastElementChild?.children[1].value||cfg.vagas}).focus();
+};
+$("cfg").addEventListener("input",resetCiente);
+$("cfg").onsubmit=async e=>{
+  e.preventDefault();
+  const ct=$("cTurnos"),estavaCiente=ciente;resetCiente();
+  if(!pronto)return erroCfg("Aguarde a escala carregar antes de salvar.");
+  // turno com o nome apagado conta como excluído
+  const linhas=[...ct.children].map(l=>({l,id:l.dataset.id,nome:l.children[0].value.trim(),v:l.children[1].value.trim()})).filter(t=>t.nome);
+  if(!linhas.length)return erroCfg("A escala precisa de pelo menos um turno com nome.",ct,ct.querySelector("input"));
+  const vistos=new Set();
+  for(const {l,nome,v} of linhas){
+    if(vistos.has(chave(nome)))return erroCfg("Já existe um turno com o nome “"+nome+"”.",l,l.children[0]);
+    vistos.add(chave(nome));
+    if(!/^\d+$/.test(v)||+v<1||+v>12)return erroCfg("Escreva quantas vagas, de 1 a 12.",l,l.children[1]);
+  }
+  const soma=linhas.reduce((s,t)=>s+ +t.v,0);
+  if(soma>MAX_DIA)return erroCfg("São "+soma+" vagas por dia. O máximo é "+MAX_DIA+", somando todos os turnos.",ct,linhas.at(-1).l.children[1]);
+  const dias=[...$("cDias").querySelectorAll("input:checked")].map(c=>+c.value);
+  if(!dias.length)return erroCfg("Marque pelo menos um dia da semana.",$("cDias"),$("dia-sem-1"));
+  const fone=soFone($("cFone").value);
+  if($("cFone").value.trim()&&(fone.length<10||fone.length>13))return erroCfg("Escreva o DDD e o número, como 61 90000-0000.",$("cFone").parentNode,$("cFone"));
+  const fica=new Set(linhas.map(t=>t.id)),saem=cfg.turnos.filter(t=>!fica.has(t.id)),n=Object.keys(regs).filter(k=>saem.some(t=>t.id===k.split("_")[1])).length;
+  if(n&&!estavaCiente){
+    erroCfg("Tirar "+saem.map(t=>"“"+t.nome+"”").join(" e ")+" afeta "+plural(n,"nome","nomes")+" de "+MESES[mes].toLowerCase()+". "+(n===1?"Ele continua":"Eles continuam")+" na escala, em “"+REMOVIDO+"”. Para confirmar, toque em Salvar mesmo assim.");
+    ciente=true;$("cSalvar").textContent="Salvar mesmo assim";return;
+  }
+  const antigos=new Map((Array.isArray(cfgBruta.turnos)?cfgBruta.turnos:[]).map(t=>[t?.id,t]));
+  const novo={...cfgBruta,titulo:$("cTitulo").value.trim()||PADRAO.titulo,vagas:cfg.vagas,dias,turnos:linhas.map(t=>({...antigos.get(t.id),id:t.id,nome:t.nome,vagas:+t.v}))};
+  if(fone||cfgBruta.fone)novo.fone=fone;
+  if(saem.length)novo.removidos={...cfg.removidos,...Object.fromEntries(saem.map(t=>[t.id,t.nome]))};
+  $("cSalvar").disabled=true;
+  try{await esperar(db.doc("config/geral").set(novo),"configuração");$("dlg").close();toast("Configuração salva.")}
+  catch(x){erroCfg("A configuração não foi salva. "+motivo(x))}
+  $("cSalvar").disabled=false;
+};
+
+/* ---------- levar para fora ---------- */
+/* de e até limitam os dias; sem eles, o mês inteiro. Devolve null quando não há o que mostrar */
+function texto({de=1,ate=31,abertas=false}={}){
+  let t="",mostra=false;
+  for(const {d,s,obs,fechou,turnos} of diasDoMes()){
+    if(d<de||d>ate)continue;
+    const ls=turnos.map(tu=>{
+      const nomes=tu.ks.filter(k=>regs[k]).map(k=>regs[k].nome),n=tu.ks.length-nomes.length;
+      if(abertas&&n)nomes.push(plural(n,"vaga em aberto","vagas em aberto"));
+      return nomes.length?tu.nome+": "+nomes.join(", "):"";
+    }).filter(Boolean);
+    if(obs)ls.unshift("Obs.: "+obs);
+    if(fechou)ls.unshift("Sem escala neste dia.");
+    if(ls.length){mostra=true;t+="\n*"+SEM[s]+", "+p2(d)+"/"+p2(mes+1)+"*\n"+ls.join("\n")+"\n"}
+  }
+  return mostra?"*"+cfg.titulo+" - "+MESES[mes]+" "+ano+"*\n"+t:null;
+}
+function textoLivres({de=1,ate=31}={}){
+  const ls=[];let ex="";
+  if(!mesDoc.fechado)for(const {d,s,turnos} of diasDoMes()){
+    if(d<de||d>ate||passou(d))continue;
+    const v=turnos.map(tu=>[tu.nome,tu.ks.filter(k=>!regs[k]).length]).filter(x=>x[1]);
+    if(!v.length)continue;
+    ls.push("*"+p2(d)+"/"+p2(mes+1)+" "+SEM[s]+":* "+v.map(x=>x[0]+" ("+x[1]+")").join(", "));
+    ex=ex||p2(d)+"/"+p2(mes+1)+" "+v[0][0];
+  }
+  return ls.length?"*"+cfg.titulo+" - vagas livres em "+MESES[mes].toLowerCase()+"*\n\n"+ls.join("\n")+"\n\nPara pedir, responda com nome completo, dia e turno.\nExemplo: Fulano de Tal "+ex:null;
+}
+function montarCopia(){
+  const [de,ate]=$("copPeriodo").value.split("-").map(Number),livres=$("copOque").value==="livres";
+  const t=livres?textoLivres({de,ate}):texto({de,ate,abertas:$("copAbertas").checked});
+  $("copAbertasCx").hidden=livres;$("copTexto").hidden=!t;$("copTexto").value=t||"";$("copBt").disabled=!t;
+  $("copMsg").hidden=!!t;$("copMsg").textContent=t?"":livres?(mesDoc.fechado?"Este mês está fechado: não há vagas para oferecer.":"Não há vagas livres de hoje em diante neste período."):"Ainda não há nomes neste período.";
+}
+$("copiar").onclick=()=>{
+  if(!pronto)return toast("Aguarde a escala carregar.");
+  const n=new Date(ano,mes+1,0).getDate(),ops=[["1-"+n,MESES[mes]+" inteiro"]];
+  for(let d=1,f;d<=n;d=f+1){f=Math.min(n,d+6-new Date(ano,mes,d).getDay());ops.push([d+"-"+f,"Semana de "+diaMes(chaveMes(),d)+" a "+diaMes(chaveMes(),f)])}
+  $("copPeriodo").replaceChildren(...ops.map(([v,t])=>{const o=el("option",null,t);o.value=v;return o}));
+  montarCopia();$("dlgCopiar").showModal();
+};
+$("copOque").onchange=$("copPeriodo").onchange=$("copAbertas").onchange=montarCopia;
+$("copBt").onclick=async()=>{if(await copiarTexto($("copTexto"),$("copMsg"),"")){$("dlgCopiar").close();toast("Texto copiado. Cole no WhatsApp.")}};
+
+/* só entra na página quando alguém baixa a planilha; se travar ou falhar, dá para tentar de novo */
+const carregarExcel=()=>window.ExcelJS?Promise.resolve():new Promise((ok,ruim)=>{
+  const s=el("script"),falha=()=>{s.remove();ruim(new Error("exceljs"))},t=setTimeout(falha,20000);
+  s.src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";s.onload=()=>{clearTimeout(t);ok()};s.onerror=()=>{clearTimeout(t);falha()};document.head.append(s)});
+function montarPlanilha(){
+  const wb=new ExcelJS.Workbook(),nomeMes=MESES[mes]+" "+ano,cor=c=>({type:"pattern",pattern:"solid",fgColor:{argb:c}});
+  const cab=r=>r.eachCell(c=>{c.font={bold:true,color:{argb:"FFFFFFFF"}};c.fill=cor("FF17408F");c.alignment={vertical:"middle"}});
+  const especial=(d,s)=>s===0||!!feriado(ano,mes,d),dias=diasDoMes().map(x=>({...x,obs:[feriado(ano,mes,x.d),x.fechou?"Sem escala":"",x.obs].filter(Boolean).join(". ")})),cols=colunas(dias),temObs=dias.some(x=>x.obs),data=d=>new Date(Date.UTC(ano,mes,d));
+  const nCol=2+cols.length+(temObs?1:0);
+  // 1. quadro para imprimir e pôr na parede
+  const q=wb.addWorksheet("Quadro",{views:[{state:"frozen",ySplit:2}],pageSetup:{paperSize:9,orientation:nCol>5?"landscape":"portrait",fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,printTitlesRow:"1:2",margins:{left:.4,right:.4,top:.4,bottom:.4,header:0,footer:0}}});
+  q.columns=[{width:9},{width:13},...cols.map(()=>({width:32})),...(temObs?[{width:30}]:[])];
+  q.addRow([cfg.titulo+" - "+nomeMes]).font={bold:true,size:18};q.mergeCells(1,1,1,nCol);q.getRow(1).height=30;
+  cab(q.addRow(["Data","Dia",...cols.map(t=>t.nome),...(temObs?["Observação"]:[])]));
+  const borda={style:"thin",color:{argb:"FFB8C2D3"}};
+  for(const {d,s,obs,turnos} of dias){
+    const cel=cols.map(c=>(turnos.find(t=>t.id===c.id)?.ks||[]).map(k=>regs[k]?.nome||"______________________"));
+    const r=q.addRow([data(d),SEM[s],...cel.map(c=>c.join("\n")),...(temObs?[obs]:[])]);r.getCell(1).numFmt="dd/mm";r.height=Math.max(1+(obs.length>30)+(obs.length>60),...cel.map(c=>c.length))*16+4;
+    r.eachCell({includeEmpty:true},(c,i)=>{c.alignment={wrapText:true,vertical:"middle",horizontal:"left"};c.border={bottom:borda,left:borda,right:borda};if(especial(d,s)&&i<3)c.font={bold:true,color:{argb:"FFC0271F"}}});
+  }
+  // 2 e 3. listas com filtro
+  const aba=nome=>{
+    const ws=wb.addWorksheet(nome,{views:[{state:"frozen",ySplit:1}],pageSetup:{paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:"1:1"}});
+    ws.columns=[{header:"Data",width:13,style:{numFmt:"dd/mm/yyyy"}},{header:"Dia da semana",width:17},{header:"Turno",width:24},{header:"Vaga",width:8},{header:"Nome completo",width:38},{header:"Situação",width:14}];
+    cab(ws.getRow(1));ws.autoFilter="A1:F1";return ws;
+  };
+  const pd=aba("Por data"),nomes=[];
+  for(const {d,s,turnos} of dias)for(const t of turnos)t.ks.forEach((k,i)=>{
+    const r=regs[k],l=[data(d),SEM[s],t.nome,i+1,r?r.nome:"",r?"Confirmado":"Vago"],row=pd.addRow(l);
+    if(s===0||s===6)row.eachCell({includeEmpty:true},c=>c.fill=cor("FFE8EFFB"));
+    if(r)nomes.push(l);
+  });
+  const pn=aba("Por nome");nomes.sort((a,b)=>a[4].localeCompare(b[4],"pt-BR")||a[0]-b[0]).forEach(l=>pn.addRow(l));
+  // 4. totais
+  const pt=wb.addWorksheet("Totais",{views:[{state:"frozen",ySplit:1}],pageSetup:{paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0}});
+  pt.columns=[{header:"Nome completo",width:38},...cols.map(t=>({header:t.nome,width:Math.max(12,t.nome.length+3)})),{header:"Total",width:9},{header:"Dias",width:50}];cab(pt.getRow(1));
+  porPessoa(dias).forEach(p=>pt.addRow([p.nome,...cols.map(t=>p.turnos[t.id]||0),p.total,[...p.dias].map(p2).join(", ")]));
+  return{wb,arquivo:(cfg.titulo+" "+nomeMes).replace(/[\\/:*?"<>|]+/g," ").trim()+".xlsx"};
+}
+$("baixar").onclick=async()=>{
+  if(!pronto)return toast("Aguarde a escala carregar.");
+  const b=$("baixar");b.disabled=true;b.textContent="Preparando…";
+  try{
+    await carregarExcel();
+    if(!pronto)throw 0;                 // trocou de mês enquanto o programa da planilha carregava
+    const{wb,arquivo}=montarPlanilha(),dados=await wb.xlsx.writeBuffer();
+    if(downloads)await downloads.save({filename:arquivo,data:dados});
+    else{const a=el("a");a.href=URL.createObjectURL(new Blob([dados]));a.download=arquivo;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}
+    toast("Planilha baixada.");
+  }catch(e){e?.code==="declined"?toast("Download cancelado."):toast("Não foi possível baixar a planilha. Verifique a conexão e tente de novo.",{erro:true})}
+  b.disabled=false;b.textContent="Planilha";
+};
+
+/* ---------- navegação ---------- */
+const doEndereco=()=>{const m=/^#(20\d\d)-(0[1-9]|1[0-2])$/.exec(location.hash);return m&&[+m[1],+m[2]-1]};
+function abrirMes(a,m){const d=new Date(a,m,1);ano=d.getFullYear();mes=d.getMonth();try{location.replace("#"+chaveMes())}catch(e){}assinar()}
+$("ant").onclick=()=>{irDepois=0;abrirMes(ano,mes-1)};$("prox").onclick=()=>{irDepois=0;abrirMes(ano,mes+1)};
+$("hoje").onclick=()=>{if(ehMesAtual()&&pronto)return irHoje();irDepois=1;if(!ehMesAtual())abrirMes(hoje.getFullYear(),hoje.getMonth())};
+addEventListener("hashchange",()=>{const h=doEndereco();if(h&&(h[0]!==ano||h[1]!==mes))abrirMes(...h)});
+$("nome").oninput=()=>{guardar.por("escala-nome",$("nome").value);erroNome("");if(filtro==="meus")calcularFiltro();desenhar()};
+$("busca").oninput=()=>{calcularFiltro();desenhar()};
+$("passados").onclick=()=>{verPassados=!verPassados;desenhar()};
+document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{
+  if(b.dataset.f==="meus"&&!nomeAtual())return erroNome("Escreva seu nome para ver os seus dias.");
+  filtro=b.dataset.f;calcularFiltro();desenhar();
+});
+document.querySelectorAll("[data-fechar]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+document.querySelectorAll("dialog").forEach(d=>d.addEventListener("close",()=>{if(d.contains($("toast")))document.body.append($("toast"))}));
+/* fechou a janela logo depois de aplicar: o Desfazer continua à mão */
+$("dlgRec").addEventListener("close",()=>{if(loteNovo&&ultimoLote)toast(plural(ultimoLote.length,"nome entrou","nomes entraram")+" pelos pedidos.",{desfazer:desfazerLote});loteNovo=false});
+/* quanto a barra do nome ocupa presa no alto */
+function medir(){const q=$("quem"),e=getComputedStyle(q);document.documentElement.style.setProperty("--q",(e.position==="sticky"?q.offsetHeight+parseFloat(e.top):0)+"px")}
+/* Calendário aparece na barra do nome só quando o calendário já rolou para cima */
+new IntersectionObserver(([e])=>$("subir").hidden=fora||e.isIntersecting||e.boundingClientRect.top>0,{rootMargin:"-110px 0px 0px"}).observe($("cal"));
+$("subir").onclick=()=>{$("cal").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});$("cal").focus({preventScroll:true})};
+new ResizeObserver(medir).observe($("quem"));addEventListener("resize",medir);
+
+function iniciar(est){
+  const h=doEndereco(),prox=hoje.getDate()>24?1:0,d=new Date(hoje.getFullYear(),hoje.getMonth()+prox,1);
+  if(est?.ano){
+    ano=est.ano;mes=est.mes;$("repetir").checked=!!est.repetir;(est.marcas||[]).forEach(m=>marcas.add(m));
+    $("colado").value=est.colado||"";$("turnoLivre").value=est.turnoLivre||"";
+    if(est.recebendo)$("dlgRec").showModal();
+  }else if(h)[ano,mes]=h;else{ano=d.getFullYear();mes=d.getMonth()}
+  $("nome").value=est?.nome??guardar.ler("escala-nome")??"";
+  $("res").open=matchMedia("(min-width:900px)").matches;
+  window.claude?.hot?.snapshot?.(()=>({ano,mes,nome:$("nome").value,repetir:$("repetir").checked,marcas:[...marcas],colado:$("colado").value,turnoLivre:$("turnoLivre").value,recebendo:$("dlgRec").open}));
+  nuvem=!window.claude?.use&&!!window.ESCALA_FIREBASE;local=!window.claude?.use&&!nuvem;
+  if(local||nuvem)$("baixar").hidden=false;
+  if(local)grava=true;
+  conectar();
+}
+if(window.claude?.hot?.ready)window.claude.hot.ready(iniciar);else iniciar(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
