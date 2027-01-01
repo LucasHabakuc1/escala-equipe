@@ -95,7 +95,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc);margin:0;fle
 @media (max-height:480px){.quem{position:static}}
 #voce{background:var(--soft);border-radius:8px;padding:8px 12px;display:flex;gap:8px;align-items:flex-start;overflow-wrap:anywhere}
 #voce .ic{color:var(--acc);margin-top:2px}
-.corpo{display:grid;padding-block:16px 96px;gap:12px}
+.corpo{display:grid;padding-block:16px 32px;gap:12px}
 .grade{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .grade>.ds{text-align:center;font-size:.9rem;color:var(--mut);font-weight:600;padding:0 0 2px}
 .grade>button.ds{color:var(--acc);padding:0;border-color:var(--line)}
@@ -178,6 +178,9 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc);margin:0;fle
 .livre span{font-weight:400;color:var(--mut);margin-left:auto;text-align:right}
 .livre[aria-pressed=true]{border:2px solid var(--acc);background:var(--fill);color:var(--ink);font-weight:600;padding-left:10px}
 @media (hover:hover) and (pointer:fine){.livre:not(:disabled):hover{border-style:solid;background:var(--soft)}}
+.rodape{border-top:1px solid var(--line);color:var(--mut);font-size:.9rem;text-align:center;padding-block:16px calc(16px + env(safe-area-inset-bottom))}
+/* a barra fixa de baixo não pode cobrir o nome */
+.combarra .rodape{padding-bottom:96px}
 .vazio{padding:24px 0;display:grid;gap:12px;justify-items:start}
 .sobre{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding-top:12px}
 .sobre:not(:has(>:not([hidden]))){display:none}
@@ -224,6 +227,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc);margin:0;fle
 </main>
 </div>
 </div>
+<footer class="rodape"><p class="wrap">Feito por Lucas Habakuc</p></footer>
 
 <style>
 dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:20px;overflow-y:auto;overscroll-behavior:contain}
