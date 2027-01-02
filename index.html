@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Escala</title>
-<meta name="claude:search" content="Escala mensal de turnos em forma de calendário de parede. A pessoa escreve o nome uma vez e toca nas vagas livres, marca vários dias de uma vez no calendário ou repete toda semana. O calendário destaca os dias dela. Quem não pode gravar monta um pedido para mandar ao responsável pelo WhatsApp. Mostra as vagas em aberto, filtra por dia com vaga, meus dias ou nome, e soma os turnos de cada um. O responsável recebe pedidos colados do WhatsApp, completa os que não foram entendidos, troca nomes, põe observação no dia ou avisa que não haverá escala, fecha o mês, ajusta turnos, vagas e dias, copia a semana ou o mês. Mostra o mês inteiro ou uma semana só, e baixa o período escolhido em Excel ou PDF.">
+<meta name="claude:search" content="Escala mensal de turnos em forma de calendário de parede. A pessoa escreve o nome uma vez e toca nas vagas livres, marca vários dias de uma vez no calendário ou repete toda semana. O calendário destaca os dias dela. Quem não pode gravar monta um pedido para mandar ao responsável pelo WhatsApp. Mostra as vagas em aberto, filtra por dia com vaga, meus dias ou nome, e soma os turnos de cada um. O responsável recebe pedidos colados do WhatsApp, completa os que não foram entendidos, troca nomes, põe observação no dia ou avisa que não haverá escala, fecha o mês, ajusta turnos, vagas e dias, tira vários nomes de uma vez, copia a semana ou o mês. Mostra o mês inteiro ou uma semana só, e baixa o período escolhido em Excel ou PDF.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <script>/* modo escolhido pela pessoa, antes de desenhar, para a tela não piscar */try{const t=localStorage.getItem("escala-tema");if(/^(light|dark)$/.test(t))document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -47,7 +47,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc);margin:0;fle
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-esq" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol><symbol id="i-dir" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol><symbol id="i-copiar" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V5a1 1 0 0 1 1-1h10v1"/></symbol><symbol id="i-planilha" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 10v10"/></symbol><symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/></symbol><symbol id="i-folha" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></symbol><symbol id="i-lua" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol><symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol><symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></symbol><symbol id="i-pessoa" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol><symbol id="i-pessoas" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 13.6a6.5 6.5 0 0 1 3.5 5.4"/></symbol><symbol id="i-agenda" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol><symbol id="i-marcar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M8.5 13l2.5 2.5 4.5-5"/></symbol><symbol id="i-caixa" viewBox="0 0 24 24"><path d="M4 13l2.5-8h11L20 13v6H4zM4 13h5l1 2.5h4l1-2.5h5"/></symbol><symbol id="i-recado" viewBox="0 0 24 24"><path d="M5 4h14v12H10l-5 4z"/><path d="M9 8.5h6M9 12h4"/></symbol><symbol id="i-cadeado" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-esq" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol><symbol id="i-dir" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol><symbol id="i-copiar" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V5a1 1 0 0 1 1-1h10v1"/></symbol><symbol id="i-planilha" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 10v10"/></symbol><symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/></symbol><symbol id="i-folha" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></symbol><symbol id="i-lua" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol><symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol><symbol id="i-limpar" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol><symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></symbol><symbol id="i-pessoa" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol><symbol id="i-pessoas" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 13.6a6.5 6.5 0 0 1 3.5 5.4"/></symbol><symbol id="i-agenda" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol><symbol id="i-marcar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M8.5 13l2.5 2.5 4.5-5"/></symbol><symbol id="i-caixa" viewBox="0 0 24 24"><path d="M4 13l2.5-8h11L20 13v6H4zM4 13h5l1 2.5h4l1-2.5h5"/></symbol><symbol id="i-recado" viewBox="0 0 24 24"><path d="M5 4h14v12H10l-5 4z"/><path d="M9 8.5h6M9 12h4"/></symbol><symbol id="i-cadeado" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol></svg>
 <button class="pula" id="pula">Ir para a lista de dias</button>
 <style>
 .topo{background:var(--band);color:#fff;padding:12px 0 16px}
@@ -265,7 +265,13 @@ dialog,#toast{transition:opacity .18s ease-out,translate .18s ease-out}
 .dois{display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px}
 .dois :is(input,select){width:100%}
 .pe{position:sticky;bottom:-20px;background:var(--bg);padding:12px 0 20px;margin-bottom:-20px;border-top:1px solid var(--line)}
-#dlgRec{scroll-padding-bottom:140px}
+#dlgRec,#dlgLimpar{scroll-padding-bottom:140px}
+button.perigo{background:var(--red);border-color:var(--red);color:var(--bg)}
+.limFiltros{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}.limFiltros select{width:100%}
+.limTodos{font-weight:600;border-block:1px solid var(--line)}
+#limLista h3{font-size:1rem;margin:12px 0 0}#limLista h3:first-child{margin-top:0}
+#limLista .chk{overflow-wrap:anywhere}#limLista .chk small{color:var(--mut);font-size:.9rem;margin-left:auto;text-align:right}
+#limMsg{font-weight:600}#limMsg:not(:empty){margin-bottom:8px}
 #itens li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:2px 8px;padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #itens b{color:var(--mut)}#itens .sim b{color:var(--acc)}#itens .nao b{color:var(--red)}
 #itens small{grid-column:2;font-size:.9rem;color:var(--mut)}
@@ -319,6 +325,7 @@ dialog,#toast{transition:opacity .18s ease-out,translate .18s ease-out}
   <div class="menu">
     <button id="abrirRec"><svg class="ic" aria-hidden="true"><use href="#i-caixa"/></svg>Receber pedidos<span>Cole as mensagens do WhatsApp e confira antes de pôr na escala.</span></button>
     <button id="abrirObs"><svg class="ic" aria-hidden="true"><use href="#i-recado"/></svg>Observação do dia<span>Um recado que todos veem, ou dia sem escala, como feriado.</span></button>
+    <button id="abrirLimpar"><svg class="ic" aria-hidden="true"><use href="#i-limpar"/></svg>Tirar vários nomes<span>Marque os nomes ou limpe a semana ou o mês inteiro.</span></button>
     <button id="fecharMes"></button>
     <div id="confFechar" hidden><p id="confTxt"></p><div class="fim"><button class="pri" id="simFechar">Sim, fechar o mês</button><button id="naoFechar">Voltar</button></div></div>
     <button id="abrirCfg"><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg>Configurar escala<span>Turnos, vagas, dias da semana e WhatsApp para os pedidos.</span></button>
@@ -336,6 +343,16 @@ dialog,#toast{transition:opacity .18s ease-out,translate .18s ease-out}
   <div id="previa" hidden><p id="recResumo" role="status" style="font-weight:600"></p><div id="itens"></div></div>
   <p id="recFeito" role="status"></p>
   <div class="fim pe"><button class="pri" id="aplicar" hidden>Aplicar</button><button id="desfazerLote" hidden></button><button data-fechar>Fechar</button></div>
+</div></dialog>
+
+<dialog id="dlgLimpar" aria-labelledby="limT"><div class="form">
+  <h2 id="limT">Tirar vários nomes</h2>
+  <div class="limFiltros"><label class="campo">Período<select id="limPeriodo"></select></label><label class="campo">Pessoa<select id="limPessoa"></select></label></div>
+  <label class="chk limTodos"><input type="checkbox" id="limTodos"><span id="limTodosT"></span></label>
+  <div id="limLista"></div>
+  <p class="dica">Sai só o nome. Recados, turnos e dias sem escala continuam.</p>
+  <div class="pe"><p id="limMsg" role="status"></p><div class="fim" id="limPasso1"><button class="pri" id="limTirar">Tirar nomes</button><button data-fechar>Fechar</button></div>
+  <div class="fim" id="limPasso2" hidden><button class="perigo" id="limSim"></button><button id="limNao">Voltar</button></div></div>
 </div></dialog>
 
 <dialog id="dlgNome" aria-labelledby="nomT"><form class="form" id="fNome" novalidate>
@@ -495,13 +512,13 @@ function avisoBase(){
 }
 let tToast;
 /* resultado de uma ação: fica por cima da página em qualquer rolagem; erro só sai quando a pessoa fecha ou vem outro resultado */
-function toast(t,{desfazer,erro}={}){
+function toast(t,{desfazer,erro,tempo}={}){
   const c=$("toast"),[info,alerta,bD,bF]=c.children;
   (document.querySelector("dialog[open]")||document.body).append(c);
   c.classList.toggle("on",!!t);c.classList.toggle("ruim",!!erro);
   info.textContent=erro?"":t;alerta.textContent=erro?t:"";bD.hidden=!desfazer;bF.hidden=!erro;
   bD.onclick=()=>{toast("");desfazer()};bF.onclick=()=>toast("");
-  clearTimeout(tToast);if(t&&!erro)tToast=setTimeout(()=>toast(""),desfazer?10000:6000);
+  clearTimeout(tToast);if(t&&!erro)tToast=setTimeout(()=>toast(""),tempo||(desfazer?10000:6000));
 }
 const semPermissao=e=>e?.code==="invalid_argument"||e?.code==="permission-denied";   // Claude e Firebase
 function motivo(e){
@@ -726,7 +743,7 @@ const soltando=new Map();
 /* Reserva a vaga por 30 s, confere se ela ainda está como a pessoa viu e só então muda: nome novo, ou "" para tirar.
    Se a conferência passou de 10 s, a reserva pode vencer antes da mudança: começa de novo.
    Devolve "ok", "ocupada" (há outro nome), "mesma" (já é esta pessoa) ou "reservada" (outro aparelho está mexendo nela agora). */
-async function mexer(m,k,nome,esperado=""){
+async function mexer(m,k,nome,esperado="",antes){
   const id=m+"/"+k,ref=colecao(m).doc(k),dia=diaMes(m,+k.slice(0,2));pend.set(id,nome);desenhar();
   // encurta a reserva para 1 s, para não prender quem vier corrigir em seguida
   const soltar=()=>soltando.set(id,ref.acquire({holder,ttlMs:1000}).then(()=>{},()=>{}));
@@ -737,7 +754,7 @@ async function mexer(m,k,nome,esperado=""){
         try{return await ref.mudar(x=>{
           const atual=x?.nome||"";
           if(atual!==esperado)return[outra(atual)];
-          return["ok",nome?{dono:meuId,...x,nome,em:new Date().toISOString()}:null];
+          return["ok",nome?{dono:meuId,...antes,...x,nome,em:new Date().toISOString()}:null];
         })}catch(e){
           // pelo link da equipe, a vaga que encheu nesse instante volta como falta de permissão
           const s=semPermissao(e)&&equipe?await ref.get():null,atual=s?.exists&&s.data().nome||"";
@@ -755,7 +772,7 @@ async function mexer(m,k,nome,esperado=""){
           await new Promise(r=>setTimeout(r,Math.max(100,falta+30)));continue;
         }
         if(Date.now()-ini>10000){voltas++;continue}
-        if(nome){await ref.set({...x,nome,em:new Date().toISOString()});soltar()}else await ref.delete();
+        if(nome){await ref.set({...antes,...x,nome,em:new Date().toISOString()});soltar()}else await ref.delete();
         if(grava===null)grava=true;
         return"ok";
       }
@@ -874,12 +891,12 @@ async function desfazerEntrada(m,ks,nome){
   }catch(e){toast("Não deu para desfazer. "+motivo(e),{erro:true})}
 }
 async function remover(k,nome){
-  const m=chaveMes(),dia=diaMes(m,+k.slice(0,2));
+  const m=chaveMes(),dia=diaMes(m,+k.slice(0,2)),antes=regs[k];
   try{
     const r=await tirar(m,k,nome);
     if(r!=="ok")return toast(r==="reservada"?EM_USO+" "+nome+" continua no dia "+dia+". "+ESPERE:"A vaga de "+nome+" no dia "+dia+" mudou nesse meio tempo e ninguém foi tirado. Confira na escala.",{erro:true});
     toast(nome+" saiu do dia "+dia+".",{desfazer:async()=>{
-      try{const r=await mexer(m,k,nome);r==="ok"?toast(nome+" voltou para o dia "+dia+"."):toast((r==="reservada"?EM_USO+" ":"A vaga do dia "+dia+" já foi ocupada por outra pessoa. ")+nome+" não voltou.",{erro:true})}
+      try{const r=await mexer(m,k,nome,"",antes);r==="ok"?toast(nome+" voltou para o dia "+dia+"."):toast((r==="reservada"?EM_USO+" ":"A vaga do dia "+dia+" já foi ocupada por outra pessoa. ")+nome+" não voltou.",{erro:true})}
       catch(e){toast(nome+" não voltou para o dia "+dia+". "+motivo(e),{erro:true})}}});
   }catch(e){toast(nome+" continua no dia "+dia+". "+motivo(e),{erro:true})}
 }
@@ -1331,6 +1348,69 @@ $("colado").oninput=()=>{limparPrevia();$("recFeito").textContent=""};
 $("colado").onpaste=()=>setTimeout(conferirColado);
 $("conferir").onclick=()=>{$("recFeito").textContent="";conferirColado()};$("aplicar").onclick=aplicarColado;$("desfazerLote").onclick=desfazerLote;
 $("limparRec").onclick=()=>{$("colado").value="";limparPrevia();$("colado").focus()};
+
+/* ---------- tirar vários nomes ---------- */
+let limMarcados=new Set(),limVisiveis=[];
+const limNomes=()=>{const [de,ate]=$("limPeriodo").value.split("-").map(Number);return diasDoMes().filter(x=>x.d>=de&&x.d<=ate)};
+function limPessoas(){
+  const antes=$("limPessoa").value,ps=porPessoa(limNomes()).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
+  $("limPessoa").replaceChildren(...[["","Todas as pessoas"],...ps.map(p=>[chave(p.nome),p.nome+" ("+p.total+")"])].map(([v,t])=>{const o=el("option",null,t);o.value=v;return o}));
+  $("limPessoa").value=ps.some(p=>chave(p.nome)===antes)?antes:"";
+}
+/* trocar o período ou a pessoa recomeça a marcação: só sai o que está à vista */
+function limDesenhar(){
+  limMarcados=new Set();limVisiveis=[];const quem=$("limPessoa").value,L=$("limLista"),fora=[];
+  for(const {d,s,turnos} of limNomes()){
+    const ls=[];
+    for(const t of turnos)for(const k of t.ks){
+      const r=regs[k];if(!r||(quem&&chave(r.nome)!==quem))continue;
+      limVisiveis.push(k);const l=el("label","chk"),c=el("input");c.type="checkbox";c.value=k;c.onchange=()=>{c.checked?limMarcados.add(k):limMarcados.delete(k);limContar()};
+      l.append(c,el("span",null,r.nome));if(turnos.length>1)l.append(el("small",null,t.nome));ls.push(l);
+    }
+    if(ls.length)fora.push(el("h3",null,SEM[s]+", "+diaMes(chaveMes(),d)),...ls);
+  }
+  L.replaceChildren(...(fora.length?fora:[el("p","dica","Não há nomes neste período.")]));limContar();
+}
+function limContar(){
+  const n=limMarcados.size,t=limVisiveis.length;
+  $("limTodos").checked=t>0&&n===t;$("limTodos").indeterminate=n>0&&n<t;$("limTodos").disabled=!t;
+  $("limTodosT").textContent="Marcar todos ("+t+")";$("limTirar").textContent=n?"Tirar "+plural(n,"nome","nomes"):"Tirar nomes";
+  $("limMsg").textContent="";limPasso(1);
+}
+function limPasso(n){$("limPasso1").hidden=n!==1;$("limPasso2").hidden=n!==2}
+$("abrirLimpar").onclick=()=>{
+  $("dlgFerr").close();porPeriodos($("limPeriodo"),periodos());$("limPeriodo").value=$("semana").value;$("limPessoa").value="";limPessoas();limDesenhar();$("dlgLimpar").showModal();
+};
+$("limPeriodo").onchange=()=>{limPessoas();limDesenhar()};$("limPessoa").onchange=limDesenhar;
+$("limTodos").onchange=()=>{const v=$("limTodos").checked;limMarcados=new Set(v?limVisiveis:[]);$("limLista").querySelectorAll("input").forEach(c=>c.checked=v);limContar()};
+$("limTirar").onclick=()=>{
+  const n=limMarcados.size;if(!n)return $("limMsg").textContent="Marque pelo menos um nome.";
+  const dias=new Set([...limMarcados].map(k=>k.slice(0,2))).size;
+  $("limMsg").textContent="Tirar "+plural(n,"nome","nomes")+" de "+plural(dias,"dia","dias")+" de "+MESES[mes].toLowerCase()+"? As vagas voltam a ficar livres.";
+  $("limSim").textContent="Sim, tirar "+n;limPasso(2);$("limNao").focus();
+};
+$("limNao").onclick=()=>{$("limMsg").textContent="";limPasso(1);$("limTirar").focus()};
+/* faz f em cada item, cinco por vez; para de começar novos no primeiro erro */
+async function emFila(itens,f,conta){
+  let i=0,prontos=0,erro=null;
+  await Promise.all(Array.from({length:5},async()=>{while(i<itens.length&&!erro){const x=itens[i++];try{await f(x);conta(++prontos)}catch(e){erro=erro||e}}}));
+  return erro;
+}
+$("limSim").onclick=async()=>{
+  const m=chaveMes(),itens=[...limMarcados].filter(k=>regs[k]).map(k=>({k,r:regs[k]})),d=$("dlgLimpar"),sairam=[];let mudou=0;
+  const travar=v=>{d.querySelectorAll("button,select,input").forEach(b=>b.disabled=v)};travar(true);
+  const erro=await emFila(itens,async x=>{await tirar(m,x.k,x.r.nome)==="ok"?sairam.push(x):mudou++},n=>$("limMsg").textContent="Tirando "+n+" de "+itens.length+"…");
+  travar(false);const motivoErro=erro?motivo(erro):"";d.close();desenhar();
+  toast((sairam.length?plural(sairam.length,"nome saiu","nomes saíram")+" da escala.":"Nenhum nome saiu.")+(mudou?" "+plural(mudou,"ficou, porque a vaga mudou","ficaram, porque a vaga mudou")+" nesse meio tempo.":"")+(erro?" Parou no meio. "+motivoErro:""),
+    {erro:!!erro||!sairam.length,tempo:30000,desfazer:sairam.length?()=>devolver(m,sairam):null});
+};
+async function devolver(m,itens){
+  let n=0,ocupadas=0;toast("Devolvendo "+plural(itens.length,"nome","nomes")+"…");
+  const erro=await emFila(itens,async x=>{await mexer(m,x.k,x.r.nome,"",x.r)==="ok"?n++:ocupadas++},()=>{});
+  toast(plural(n,"nome voltou","nomes voltaram")+" para a escala."+(ocupadas?" "+plural(ocupadas,"não voltou","não voltaram")+": a vaga já foi ocupada.":"")+(erro?" Parou no meio. "+motivo(erro):""),{erro:!!erro||ocupadas>0});
+}
+/* não dá para sair da janela enquanto os nomes estão saindo */
+$("dlgLimpar").addEventListener("cancel",e=>{if($("limSim").disabled)e.preventDefault()});
 
 /* ---------- observação e fechamento: documento do mês, separado dos nomes ---------- */
 async function salvarMes(m,muda){
